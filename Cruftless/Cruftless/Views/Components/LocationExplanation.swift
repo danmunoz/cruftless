@@ -84,7 +84,10 @@ struct LocationExplanation {
         ),
         LocationCatalog.androidStudioSystem.id: LocationExplanation(
             description: "Android Studio’s caches, code indexes, and Local History, which stores earlier versions of your files.",
-            risk: "Deleting the whole folder can permanently remove Local History. Cruftless keeps this section read-only."
+            risk: """
+            Cruftless clears only temporary files, indexes and caches, and only while Android Studio is closed. \
+            The next launch re-indexes your projects. Local History, plugins and settings are never deleted.
+            """
         ),
         LocationCatalog.gradleCaches.id: LocationExplanation(
             description: """

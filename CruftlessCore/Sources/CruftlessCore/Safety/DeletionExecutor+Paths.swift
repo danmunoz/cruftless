@@ -22,6 +22,9 @@ extension DeletionExecutor {
                         policyGenerationAuthority: policyGenerationAuthority
                     )
                 }
+                if location?.itemRemoval == .androidStudioCaches {
+                    return Self.revalidateAndroidStudioCacheRequest(request, protectedPaths: policy)
+                }
                 guard !policy.isProtected(request.validatedPath.url),
                       !policy.containsProtectedDescendant(in: request.validatedPath.url)
                 else { return false }
@@ -65,6 +68,23 @@ extension DeletionExecutor {
             return DirectoryWalker
                 .walk(url: request.validatedPath.url, inodeSet: InodeSet())
                 .skippedMountCount == 0
+        } catch {
+            return false
+        }
+    }
+
+    private static func revalidateAndroidStudioCacheRequest(
+        _ request: PathDeletionRequest,
+        protectedPaths: ProtectedPaths
+    ) -> Bool {
+        guard request.precondition == .androidStudioClosed,
+              request.affectedLocationIds == [LocationCatalog.androidStudioSystem.id],
+              request.target.id.hasPrefix(LocationCatalog.androidStudioSystem.id + "-")
+        else { return false }
+        do {
+            let validated = try PathGuard(roots: [], protectedPaths: protectedPaths)
+                .validateAndroidStudioCacheEntry(request.validatedPath.url)
+            return validated.path == request.validatedPath.path
         } catch {
             return false
         }

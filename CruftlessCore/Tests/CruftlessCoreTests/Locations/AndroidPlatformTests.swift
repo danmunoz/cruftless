@@ -33,10 +33,8 @@ struct AndroidPlatformTests {
     @Test("Only locations with no removal route at all are inventory-only")
     func inventoryOnlyMatchesRemovalRoutes() {
         let inventoryOnly = Set(LocationCatalog.all.filter(\.isInventoryOnly).map(\.id))
-        #expect(inventoryOnly == [
-            LocationCatalog.simulatorDyldCache.id,
-            LocationCatalog.androidStudioSystem.id
-        ])
+        #expect(inventoryOnly == [LocationCatalog.simulatorDyldCache.id])
+        #expect(LocationCatalog.androidStudioSystem.itemRemoval == .androidStudioCaches)
         #expect(LocationCatalog.gradleCaches.itemRemoval == .gradleCacheRiskReview)
         #expect(LocationCatalog.androidAVDs.itemRemoval == .androidVirtualDevice)
         #expect(LocationCatalog.androidSDK.itemRemoval == .androidSDKPackage)

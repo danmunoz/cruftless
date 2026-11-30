@@ -33,7 +33,9 @@ public enum DesignTokens {
             "Risk review required"
         case LocationCatalog.androidAVDs.id:
             "Device data"
-        case LocationCatalog.androidStudioSystem.id, LocationCatalog.androidSDK.id:
+        case LocationCatalog.androidStudioSystem.id:
+            "Partly rebuildable"
+        case LocationCatalog.androidSDK.id:
             "Read only"
         default:
             nil

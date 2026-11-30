@@ -9,6 +9,8 @@
 - Show an item's folder in Finder from the folder button that appears on
   hover, or copy its path from the row's context menu. An item that is gone
   opens its nearest remaining folder.
+- Clear Android Studio's temporary files, indexes and caches while Studio is
+  closed. Local History, plugins and settings are never deleted.
 
 ### Changed
 

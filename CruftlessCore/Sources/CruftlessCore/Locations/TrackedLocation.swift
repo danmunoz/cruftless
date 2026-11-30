@@ -23,6 +23,8 @@ public enum ItemRemoval: Sendable, Hashable {
     case androidVirtualDevice
     /// One installed SDK package at a time, through Google's Android CLI.
     case androidSDKPackage
+    /// Rebuildable entries inside Android Studio's system directories, while Studio is closed.
+    case androidStudioCaches
 }
 
 /// Where a tracked location's size comes from.

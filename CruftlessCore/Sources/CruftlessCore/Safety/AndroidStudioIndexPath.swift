@@ -1,15 +1,27 @@
 import Darwin
 import Foundation
 
-/// Identifies the default versioned Android Studio index directory without granting deletion authority.
+/// Identifies default versioned Android Studio system entries without granting deletion authority.
 public enum AndroidStudioIndexPath {
+    /// The system-directory entries Android Studio rebuilds on its own.
+    public static let cacheEntryNames: Set<String> = ["tmp", "index", "caches"]
+
     /// Returns the canonical path only when it is the exact default index directory for a recognized Studio install.
     public static func validate(
         _ candidate: URL,
         home: URL,
         protectedPaths: ProtectedPaths
     ) -> URL? {
-        validate(candidate, home: home, protectedPaths: protectedPaths, deviceNumberReader: deviceNumber)
+        validate(candidate, home: home, protectedPaths: protectedPaths, names: ["index"], deviceNumberReader: deviceNumber)
+    }
+
+    /// Returns the canonical path only when it is one of `cacheEntryNames` directly inside a default Studio system directory.
+    public static func validateCacheEntry(
+        _ candidate: URL,
+        home: URL,
+        protectedPaths: ProtectedPaths
+    ) -> URL? {
+        validate(candidate, home: home, protectedPaths: protectedPaths, names: cacheEntryNames, deviceNumberReader: deviceNumber)
     }
 
     /// Returns an exact default version directory for validating app-owned pending records.
@@ -56,6 +68,7 @@ public enum AndroidStudioIndexPath {
         _ candidate: URL,
         home: URL,
         protectedPaths: ProtectedPaths,
+        names: Set<String> = ["index"],
         deviceNumberReader: (URL) -> UInt64?
     ) -> URL? {
         guard candidate.isFileURL, home.isFileURL,
@@ -69,10 +82,10 @@ public enum AndroidStudioIndexPath {
             candidate.deletingLastPathComponent(),
             home: home,
             protectedPaths: protectedPaths
-        ), candidate.lastPathComponent == "index"
+        ), names.contains(candidate.lastPathComponent)
         else { return nil }
 
-        let canonicalTarget = versionDirectory.appendingPathComponent("index", isDirectory: true)
+        let canonicalTarget = versionDirectory.appendingPathComponent(candidate.lastPathComponent, isDirectory: true)
         let canonicalHome = URL(fileURLWithPath: ProtectedPaths.normalize(home), isDirectory: true)
         guard ProtectedPaths.standardize(candidate) == ProtectedPaths.standardize(canonicalTarget),
               !protectedPaths.intersectsCustomProtection(canonicalTarget),

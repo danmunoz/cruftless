@@ -14,6 +14,10 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
     case readOnlyLocation(title: String)
     /// A Gradle cache row does not match the supported direct-child cache layout.
     case unrecognizedGradleCacheEntry(name: String)
+    /// The entry is not one Android Studio rebuilds, or not in a default Studio system directory.
+    case unrecognizedAndroidStudioEntry(name: String)
+    /// Android Studio is running and may be writing these entries.
+    case androidStudioRunning
     /// `PathGuard` refused the target.
     case refused(name: String, error: PathGuardError)
     /// The target has gone missing since the scan that showed it.
@@ -57,6 +61,10 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
             "\(title) is read-only in Cruftless."
         case let .unrecognizedGradleCacheEntry(name):
             "\(name) is not a recognized Gradle cache directory and remains read-only."
+        case let .unrecognizedAndroidStudioEntry(name):
+            "\(name) is not a folder Android Studio rebuilds, so it stays read-only."
+        case .androidStudioRunning:
+            "Android Studio is open. Quit it to clear its caches."
         case let .refused(name, error):
             "\(name) can't be deleted: \(Self.describe(error))"
         case let .missingOnDisk(name):

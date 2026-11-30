@@ -113,6 +113,17 @@ extension DeletionExecutor {
         }
     }
 
+    /// A planner-built plan of Studio cache entries only, each gated on Studio being closed.
+    private static func isAndroidStudioCachePlan(_ plan: DeletionPlan) -> Bool {
+        let locationID = LocationCatalog.androidStudioSystem.id
+        return plan.isPlannerAuthorized
+            && !plan.isEmpty
+            && plan.affectedLocationIds == [locationID]
+            && plan.items.allSatisfy { item in
+                item.validatedPath != nil && item.precondition == .androidStudioClosed && item.id.hasPrefix(locationID + "-")
+            }
+    }
+
     private func admissionScope(
         for plan: DeletionPlan
     ) -> (locationIDs: Set<String>, gradleAcknowledgement: GradleCacheRiskAcknowledgement?)? {
@@ -130,6 +141,9 @@ extension DeletionExecutor {
             : [LocationCatalog.gradleCaches.id]
         if plan.isPlannerAuthorized, plan.count == 1, let locationID = Self.androidManagerLocationID(plan.items[0]) {
             authorizedIDs.insert(locationID)
+        }
+        if Self.isAndroidStudioCachePlan(plan) {
+            authorizedIDs.insert(LocationCatalog.androidStudioSystem.id)
         }
         let locationIDs = plan.affectedLocationIds.subtracting(authorizedIDs).union(
             policyGenerationAuthority.readOnlyLocationIDs(matching: plan.items)

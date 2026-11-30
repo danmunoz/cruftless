@@ -87,6 +87,8 @@ public struct DetailView: View {
         } footerTrailing: {
             if offersClearAll {
                 clearAllFooter
+            } else if !studioCacheChildren.isEmpty {
+                clearStudioCachesFooter
             }
         }
     }
@@ -156,10 +158,31 @@ public struct DetailView: View {
         .padding(.bottom, 6)
     }
 
+    private var isStudioCaches: Bool {
+        location.itemRemoval == .androidStudioCaches
+    }
+
+    /// The Studio entries that Clear Caches covers: every recognized one, never Local History or settings.
+    private var studioCacheChildren: [ChildEntry] {
+        guard isStudioCaches else { return [] }
+        return children.filter(isStudioCache)
+    }
+
+    private func isStudioCache(_ child: ChildEntry) -> Bool {
+        isStudioCaches && AndroidStudioCaches.isEligible(child, protectedPaths: model.settings.protectedPathPolicy)
+    }
+
+    private func planStudioCaches(_ entries: [ChildEntry]) {
+        model.plan { context in
+            try DeletionPlanner.androidStudioCaches(entries, in: location, context: context)
+        }
+    }
+
     private func childRow(_ child: ChildEntry) -> some View {
         let cacheRoots = location.id == LocationCatalog.gradleCaches.id ? location.resolveRoots() : []
         let isRiskEligibleGradleEntry = location.id == LocationCatalog.gradleCaches.id
             && GradleCacheEntryPolicy.isEligible(child, cacheRoots: cacheRoots)
+        let isStudioCacheEntry = isStudioCache(child)
         return PopoverRow(
             icon: nil,
             title: displayName(for: child),
@@ -169,10 +192,13 @@ public struct DetailView: View {
             action: rowAction(for: child, gradleCacheRoots: cacheRoots),
             reveal: location.tier == .reveal ? nil : child.url,
             isReadOnly: location.mutationPolicy == .readOnly && !isRiskEligibleGradleEntry && !isAndroidDevice(child)
-                && !isAndroidSDKPackage(child)
+                && !isAndroidSDKPackage(child) && !isStudioCacheEntry
         ) {
             if isDerivedData {
                 DerivedDataWorkspaceCaption(workspace: child.workspace)
+            } else if isStudioCaches, let version = AndroidStudioCaches.versionTitle(for: child.url) {
+                Text(isStudioCacheEntry ? version : "\(version) · kept")
+                    .foregroundStyle(.secondary)
             }
         }
         .help(location.platform == .android ? child.url.path(percentEncoded: false) : child.name)
@@ -192,6 +218,10 @@ public struct DetailView: View {
         }
         if isAndroidSDKPackage(child) {
             return RowAction("Remove", isDestructive: true) { model.requestAndroidSDKPackageRemoval(child) }
+        }
+        if isStudioCaches {
+            guard isStudioCache(child) else { return nil }
+            return RowAction("Clear") { planStudioCaches([child]) }
         }
         if location.id == LocationCatalog.gradleCaches.id {
             guard GradleCacheEntryPolicy.isEligible(child, cacheRoots: gradleCacheRoots) else {
@@ -237,8 +267,17 @@ public struct DetailView: View {
         }
     }
 
+    private var clearStudioCachesFooter: some View {
+        Button("Clear Caches") { planStudioCaches(studioCacheChildren) }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+    }
+
     private func displayName(for child: ChildEntry) -> String {
-        switch location.id {
+        if isStudioCaches, let title = AndroidStudioCaches.title(for: child.name) {
+            return title
+        }
+        return switch location.id {
         case LocationCatalog.deviceSupport.id:
             Naming.deviceSupportFolder(child.name)
         case LocationCatalog.derivedData.id:
@@ -324,6 +363,17 @@ public struct DetailView: View {
                 .children(PreviewFixtures.xcodeInstallChildren),
                 for: LocationCatalog.xcodeInstalls.id,
                 entries: PreviewFixtures.accessNeedEntries
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Android Studio caches") {
+        DetailView(
+            location: LocationCatalog.androidStudioSystem,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.androidStudioChildren),
+                for: LocationCatalog.androidStudioSystem.id
             )
         )
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)

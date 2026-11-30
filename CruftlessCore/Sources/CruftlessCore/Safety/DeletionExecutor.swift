@@ -271,6 +271,8 @@ public actor DeletionExecutor {
                 return "\(name)'s project is no longer confirmed missing"
             }
             return nil
+        case .androidStudioClosed:
+            return AndroidStudioProcess.isRunning() ? "Android Studio is open" : nil
         }
     }
 
