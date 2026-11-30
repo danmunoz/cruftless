@@ -37,7 +37,8 @@ public enum DesignTokens {
             "Partly rebuildable"
         case LocationCatalog.gradleDownloads.id:
             "Downloads again"
-        case LocationCatalog.androidSDK.id:
+        case LocationCatalog.androidSDK.id, LocationCatalog.mavenRepository.id, LocationCatalog.flutterPubCache.id,
+             LocationCatalog.kotlinNative.id:
             "Read only"
         default:
             nil

@@ -181,22 +181,6 @@ public enum LocationCatalog: Sendable {
         resolveRoots: RootResolver.gradleCacheRoots
     )
 
-    public static let gradleDownloads = TrackedLocation(
-        id: "gradleDownloads",
-        platform: .android,
-        title: "Gradle downloads",
-        icon: .symbol("arrow.down.circle"),
-        tier: .info,
-        hasDrillDown: true,
-        stalenessSource: .topLevelMtime,
-        mutationPolicy: .readOnly,
-        itemRemoval: .gradleDownloads,
-        consequence: "Gradle downloads JDKs and wrapper distributions again when a build needs them. "
-            + "Anything a running Gradle process uses is kept.",
-        discoveryIssue: RootResolver.gradleDownloadIssue,
-        resolveRoots: RootResolver.gradleDownloadRoots
-    )
-
     public static let androidSDK = TrackedLocation(
         id: "androidSDK",
         platform: .android,
@@ -246,6 +230,9 @@ public enum LocationCatalog: Sendable {
         gradleCaches,
         gradleDownloads,
         androidSDK,
-        androidAVDs
+        androidAVDs,
+        mavenRepository,
+        flutterPubCache,
+        kotlinNative
     ]
 }

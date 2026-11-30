@@ -110,6 +110,27 @@ struct LocationExplanation {
             need it fail. Cruftless refuses anything a running Gradle daemon or Java process is using.
             """
         ),
+        LocationCatalog.mavenRepository.id: LocationExplanation(
+            description: "Maven’s local repository: dependencies downloaded by Maven and Gradle builds that use mavenLocal().",
+            risk: """
+            Anything published with mvn install or publishToMavenLocal lives only here. \
+            Cruftless lists this folder and never deletes from it.
+            """
+        ),
+        LocationCatalog.flutterPubCache.id: LocationExplanation(
+            description: "Dart and Flutter packages fetched by pub, plus packages activated globally with dart pub global.",
+            risk: """
+            Hosted packages download again with flutter pub get. Globally activated tools would need activating again. \
+            Cruftless lists this folder and never deletes from it.
+            """
+        ),
+        LocationCatalog.kotlinNative.id: LocationExplanation(
+            description: "Kotlin/Native compilers and the platform libraries Kotlin Multiplatform builds download.",
+            risk: """
+            The next Kotlin/Native build downloads them again, which takes a while. \
+            Cruftless lists this folder and never deletes from it.
+            """
+        ),
         LocationCatalog.androidSDK.id: LocationExplanation(
             description: "Android development packages, including build tools, platform versions, and emulator system images.",
             risk: """

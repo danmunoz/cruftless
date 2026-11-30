@@ -16,6 +16,8 @@
   Java process uses is refused.
 - The footer names Android Studio and running Gradle daemons as it does Xcode
   and Simulator, and their Detail screens say what stays while they run.
+- List the Maven local repository, Flutter's package cache and Kotlin/Native
+  downloads, read-only, with their folders one click away.
 
 ### Changed
 
