@@ -108,13 +108,13 @@
 
         static func previewWithXcodeRunning() -> AppModel {
             let model = previewPopulated()
-            model.runningApps = .xcode
+            model.runningApps = RunningDeveloperApps(names: [RunningDeveloperApps.xcode])
             return model
         }
 
         static func previewWithXcodeAndSimulatorRunning() -> AppModel {
             let model = previewPopulated()
-            model.runningApps = .both
+            model.runningApps = .previewXcodeAndSimulator
             return model
         }
     }

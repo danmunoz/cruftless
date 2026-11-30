@@ -14,6 +14,8 @@
 - Gradle downloads: list and clear the JDKs Gradle toolchains downloaded,
   wrapper distributions and daemon logs. Anything a running Gradle daemon or
   Java process uses is refused.
+- The footer names Android Studio and running Gradle daemons as it does Xcode
+  and Simulator, and their Detail screens say what stays while they run.
 
 ### Changed
 

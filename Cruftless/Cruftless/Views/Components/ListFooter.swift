@@ -128,8 +128,24 @@ struct ListFooter: View {
                 scanningLabel: nil,
                 scannedAt: .now.addingTimeInterval(-7200),
                 isAutomaticScanPaused: false,
-                runningAppsLabel: RunningDeveloperApps.both.footerLabel,
-                runningAppsWarning: RunningDeveloperApps.both.warning,
+                runningAppsLabel: RunningDeveloperApps.previewXcodeAndSimulator.footerLabel,
+                runningAppsWarning: RunningDeveloperApps.previewXcodeAndSimulator.warning,
+                onOpenSettings: {}
+            )
+            ListFooter(
+                scanningLabel: nil,
+                scannedAt: .now.addingTimeInterval(-60),
+                isAutomaticScanPaused: false,
+                runningAppsLabel: RunningDeveloperApps.previewAndroid.footerLabel,
+                runningAppsWarning: RunningDeveloperApps.previewAndroid.warning,
+                onOpenSettings: {}
+            )
+            ListFooter(
+                scanningLabel: nil,
+                scannedAt: .now.addingTimeInterval(-60),
+                isAutomaticScanPaused: false,
+                runningAppsLabel: RunningDeveloperApps.previewEverything.footerLabel,
+                runningAppsWarning: RunningDeveloperApps.previewEverything.warning,
                 onOpenSettings: {}
             )
             ListFooter(

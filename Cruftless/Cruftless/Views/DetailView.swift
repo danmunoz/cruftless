@@ -105,6 +105,10 @@ public struct DetailView: View {
                 NoticeStrip(symbol: "hand.raised.fill", tint: .red, text: planFailure)
             }
 
+            if let runningNotice {
+                NoticeStrip(symbol: "exclamationmark.triangle.fill", tint: .orange, text: runningNotice)
+            }
+
             if let orphanedProjects {
                 OrphanedProjectsCard(suggestion: orphanedProjects, isDisabled: model.isDeleting) {
                     withAnimation(.snappy(duration: 0.2)) {
@@ -158,6 +162,21 @@ public struct DetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, PopoverMetrics.rowInset)
         .padding(.bottom, 6)
+    }
+
+    /// Why some rows here cannot be cleared right now: Studio is open, or a Gradle daemon holds its version.
+    private var runningNotice: String? {
+        guard let running = model.runningApps else { return nil }
+        switch location.itemRemoval {
+        case .androidStudioCaches where running.isAndroidStudioRunning:
+            return "Android Studio is open. Quit it to clear its caches."
+        case .gradleDownloads where !running.gradleDaemonVersions.isEmpty:
+            let versions = running.gradleDaemonVersions.sorted().map { "Gradle \($0)" }
+            let list = ListFormatter.localizedString(byJoining: versions)
+            return "A daemon is running \(list). Its distribution and logs stay until it stops."
+        default:
+            return nil
+        }
     }
 
     /// Studio caches and Gradle downloads: read-only locations with a narrow per-entry route.
@@ -367,6 +386,26 @@ public struct DetailView: View {
             )
         )
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Android Studio caches, Studio open") {
+        let model = AppModel.previewDrillDown(
+            .children(PreviewFixtures.androidStudioChildren),
+            for: LocationCatalog.androidStudioSystem.id
+        )
+        model.runningApps = .previewAndroid
+        return DetailView(location: LocationCatalog.androidStudioSystem, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Gradle downloads, daemon running") {
+        let model = AppModel.previewDrillDown(
+            .children(PreviewFixtures.gradleDownloadChildren),
+            for: LocationCatalog.gradleDownloads.id
+        )
+        model.runningApps = .previewAndroid
+        return DetailView(location: LocationCatalog.gradleDownloads, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }
 
     #Preview("Detail: Gradle downloads") {
