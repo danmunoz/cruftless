@@ -184,6 +184,10 @@ extension ScanEngine {
             return .children(scan.children)
         }
 
+        if location.id == LocationCatalog.projectBuildFolders.id {
+            return .children(projectBuildChildren(location, context: context))
+        }
+
         if location.id == "androidAVDs" {
             let children = DrillDownProvider.androidAVDs(
                 in: context.accessGate.clearRoots(context.roots.map(\.url)),
@@ -212,5 +216,17 @@ extension ScanEngine {
             deviceLister(runtimeListing, location.id == LocationCatalog.xctestDevices.id ? .xctest() : .ordinary()),
             sizes: immediateChildSizes(in: context.knownSizes)
         )
+    }
+
+    /// Each measured build folder is one row, sized by the scan's own walk of it.
+    nonisolated private static func projectBuildChildren(
+        _ location: TrackedLocation,
+        context: DrillDownScanContext
+    ) -> [ChildEntry] {
+        let clear = Set(context.accessGate.clearRoots(context.roots.map(\.url)).map(ProtectedPaths.normalize))
+        return context.roots
+            .filter { clear.contains(ProtectedPaths.normalize($0.url)) }
+            .map { DrillDownProvider.leafEntry(root: $0.url, bytes: $0.allocatedBytes, location: location) }
+            .sorted { $0.reclaimableBytes > $1.reclaimableBytes }
     }
 }

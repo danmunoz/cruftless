@@ -49,5 +49,26 @@
                 entry("daemon/9.7.1", bytes: 38_000_000)
             ]
         }()
+
+        /// Build output of one Gradle project inside a chosen folder.
+        static let projectBuildChildren: [ChildEntry] = {
+            let project = "\(NSHomeDirectory())/Repos/fossil-vault-android"
+            func entry(_ relativePath: String, bytes: Int64, daysAgo: Int) -> ChildEntry {
+                let path = "\(project)/\(relativePath)"
+                return ChildEntry(
+                    id: "\(LocationCatalog.projectBuildFolders.id)-\(path)",
+                    name: (relativePath as NSString).lastPathComponent,
+                    url: URL(fileURLWithPath: path, isDirectory: true),
+                    reclaimableBytes: bytes,
+                    staleness: StalenessInfo(lastUsedDate: Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())),
+                    tier: LocationCatalog.projectBuildFolders.tier,
+                    consequence: LocationCatalog.projectBuildFolders.consequence
+                )
+            }
+            return [
+                entry("app/build", bytes: 762_000_000, daysAgo: 8),
+                entry(".gradle", bytes: 25_000_000, daysAgo: 8)
+            ]
+        }()
     }
 #endif

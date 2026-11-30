@@ -22,11 +22,8 @@ extension DeletionExecutor {
                         policyGenerationAuthority: policyGenerationAuthority
                     )
                 }
-                if location?.itemRemoval == .androidStudioCaches {
-                    return Self.revalidateAndroidStudioCacheRequest(request, protectedPaths: policy)
-                }
-                if location?.itemRemoval == .gradleDownloads {
-                    return Self.revalidateGradleDownloadRequest(request, protectedPaths: policy)
+                if let entryRoute = Self.revalidateEntryRoute(location?.itemRemoval, request, protectedPaths: policy) {
+                    return entryRoute
                 }
                 guard !policy.isProtected(request.validatedPath.url),
                       !policy.containsProtectedDescendant(in: request.validatedPath.url)
@@ -76,6 +73,20 @@ extension DeletionExecutor {
         }
     }
 
+    /// The verdict of a read-only location's narrow entry route, or `nil` when the location has none.
+    private static func revalidateEntryRoute(
+        _ removal: ItemRemoval?,
+        _ request: PathDeletionRequest,
+        protectedPaths: ProtectedPaths
+    ) -> Bool? {
+        switch removal {
+        case .androidStudioCaches: revalidateAndroidStudioCacheRequest(request, protectedPaths: protectedPaths)
+        case .gradleDownloads: revalidateGradleDownloadRequest(request, protectedPaths: protectedPaths)
+        case .projectBuildOutput: revalidateProjectBuildOutputRequest(request, protectedPaths: protectedPaths)
+        default: nil
+        }
+    }
+
     private static func revalidateAndroidStudioCacheRequest(
         _ request: PathDeletionRequest,
         protectedPaths: ProtectedPaths
@@ -105,6 +116,23 @@ extension DeletionExecutor {
         do {
             let validated = try PathGuard(roots: [], protectedPaths: protectedPaths)
                 .validateGradleDownloadEntry(request.validatedPath.url)
+            return validated.path == request.validatedPath.path
+        } catch {
+            return false
+        }
+    }
+
+    private static func revalidateProjectBuildOutputRequest(
+        _ request: PathDeletionRequest,
+        protectedPaths: ProtectedPaths
+    ) -> Bool {
+        guard request.precondition == .projectBuildOutput(path: request.validatedPath.path),
+              request.affectedLocationIds == [LocationCatalog.projectBuildFolders.id],
+              request.target.id.hasPrefix(LocationCatalog.projectBuildFolders.id + "-")
+        else { return false }
+        do {
+            let validated = try PathGuard(roots: [], protectedPaths: protectedPaths)
+                .validateProjectBuildOutput(request.validatedPath.url)
             return validated.path == request.validatedPath.path
         } catch {
             return false

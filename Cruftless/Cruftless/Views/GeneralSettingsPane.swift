@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 
 public struct GeneralSettingsPane: View {
     public let settings: SettingsModel
-    @State private var isFolderImporterPresented = false
+    @State private var folderPickerTarget: FolderPickerTarget?
+
+    private enum FolderPickerTarget { case protectedPath, projectFolder }
 
     public init(settings: SettingsModel) {
         self.settings = settings
@@ -51,7 +53,7 @@ public struct GeneralSettingsPane: View {
             } footer: {
                 Text(
                     "Android includes shared Gradle caches that other projects may use. "
-                        + "Android Studio storage is read-only. "
+                        + "Android Studio caches clear only while Studio is closed. "
                         + "Deleting devices or SDK packages needs the Android tools. "
                         + "Gradle cleanup asks for an extra risk review."
                 )
@@ -71,17 +73,30 @@ public struct GeneralSettingsPane: View {
                 }
             }
 
+            if settings.platformSelection.platforms.contains(.android) {
+                ProjectFoldersSection(
+                    folders: settings.projectFolders,
+                    errorMessage: settings.projectFolderError,
+                    isEditable: settings.canEditProtectedPaths,
+                    onAdd: { folderPickerTarget = .projectFolder },
+                    onRemove: settings.removeProjectFolder
+                )
+            }
+
             ProtectedPathsSection(
                 paths: settings.protectedPaths,
                 errorMessage: settings.protectedPathError,
                 isEditable: settings.canEditProtectedPaths,
-                onAdd: { isFolderImporterPresented = true },
+                onAdd: { folderPickerTarget = .protectedPath },
                 onRemove: settings.removeProtectedPath
             )
         }
         .formStyle(.grouped)
         .fileImporter(
-            isPresented: $isFolderImporterPresented,
+            isPresented: Binding(
+                get: { folderPickerTarget != nil },
+                set: { if !$0 { folderPickerTarget = nil } }
+            ),
             allowedContentTypes: [.folder],
             allowsMultipleSelection: false,
             onCompletion: handleFolderSelection
@@ -101,10 +116,16 @@ public struct GeneralSettingsPane: View {
     }
 
     private func handleFolderSelection(_ result: Result<[URL], any Error>) {
-        switch result {
-        case let .success(urls):
+        let target = folderPickerTarget
+        folderPickerTarget = nil
+        switch (result, target) {
+        case let (.success(urls), .projectFolder):
+            if let url = urls.first { settings.addProjectFolder(url) }
+        case let (.success(urls), _):
             if let url = urls.first { settings.addProtectedPath(url) }
-        case let .failure(error):
+        case let (.failure(error), .projectFolder):
+            settings.reportProjectFolderPickerFailure(error)
+        case let (.failure(error), _):
             settings.reportFolderPickerFailure(error)
         }
     }
@@ -146,7 +167,7 @@ private struct ProtectedPathsSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(paths, id: \.self) { path in
-                    ProtectedPathRow(path: path, isEnabled: isEditable) { onRemove(path) }
+                    ProtectedPathRow(path: path, isEnabled: isEditable, removeVerb: "Stop protecting") { onRemove(path) }
                 }
             }
 
@@ -161,9 +182,36 @@ private struct ProtectedPathsSection: View {
     }
 }
 
+private struct ProjectFoldersSection: View {
+    let folders: [URL]
+    let errorMessage: String?
+    let isEditable: Bool
+    let onAdd: () -> Void
+    let onRemove: (URL) -> Void
+
+    var body: some View {
+        Section {
+            ForEach(folders, id: \.self) { folder in
+                ProtectedPathRow(path: folder, isEnabled: isEditable, removeVerb: "Stop searching") { onRemove(folder) }
+            }
+            Button("Add Folder…", action: onAdd)
+                .disabled(!isEditable)
+            SettingsErrorRow(message: errorMessage)
+        } header: {
+            Text("Project Folders")
+        } footer: {
+            Text(
+                "Cruftless lists build output of Gradle and Flutter projects in these folders: "
+                    + "build, .gradle, .kotlin and .dart_tool. It never searches anywhere else."
+            )
+        }
+    }
+}
+
 private struct ProtectedPathRow: View {
     let path: URL
     let isEnabled: Bool
+    let removeVerb: String
     let onRemove: () -> Void
 
     var body: some View {
@@ -174,8 +222,8 @@ private struct ProtectedPathRow: View {
             }
             .buttonStyle(.borderless)
             .disabled(!isEnabled)
-            .help("Stop protecting this folder")
-            .accessibilityLabel("Stop protecting \(path.lastPathComponent)")
+            .help("\(removeVerb) this folder")
+            .accessibilityLabel("\(removeVerb) \(path.lastPathComponent)")
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 1) {

@@ -18,6 +18,10 @@
   and Simulator, and their Detail screens say what stays while they run.
 - List the Maven local repository, Flutter's package cache and Kotlin/Native
   downloads, read-only, with their folders one click away.
+- Project build folders: add your project folders in Settings > General, and
+  Cruftless lists and clears the build output of the Gradle and Flutter
+  projects inside them. It never searches anywhere else, and asks before
+  looking in Documents or Desktop.
 
 ### Changed
 

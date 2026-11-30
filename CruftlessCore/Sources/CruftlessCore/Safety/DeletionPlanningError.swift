@@ -22,6 +22,8 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
     case unrecognizedGradleDownload(name: String)
     /// A running Gradle daemon or Java process is using the entry.
     case gradleInUse(name: String)
+    /// The folder is not build output of a project inside a folder the user chose.
+    case unrecognizedBuildOutput(name: String)
     /// `PathGuard` refused the target.
     case refused(name: String, error: PathGuardError)
     /// The target has gone missing since the scan that showed it.
@@ -71,6 +73,8 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
             "Android Studio is open. Quit it to clear its caches."
         case let .unrecognizedGradleDownload(name):
             "\(name) is not a recognized Gradle download, so it stays read-only."
+        case let .unrecognizedBuildOutput(name):
+            "\(name) is not build output of a Gradle or Flutter project in your project folders, so it stays put."
         case let .gradleInUse(name):
             "\(name) is in use by a running Gradle process. Stop the daemon with ./gradlew --stop, then try again."
         case let .refused(name, error):

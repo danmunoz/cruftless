@@ -18,6 +18,21 @@ public extension LocationCatalog {
         resolveRoots: RootResolver.gradleDownloadRoots
     )
 
+    static let projectBuildFolders = TrackedLocation(
+        id: "projectBuildFolders",
+        platform: .android,
+        title: "Project build folders",
+        icon: .symbol("folder"),
+        tier: .info,
+        hasDrillDown: true,
+        stalenessSource: .topLevelMtime,
+        mutationPolicy: .readOnly,
+        itemRemoval: .projectBuildOutput,
+        consequence: "The next build recreates these; a clean build takes longer. "
+            + "Only folders you add in Settings are searched.",
+        resolveRoots: RootResolver.projectBuildRoots
+    )
+
     static let mavenRepository = TrackedLocation(
         id: "mavenRepository",
         platform: .android,

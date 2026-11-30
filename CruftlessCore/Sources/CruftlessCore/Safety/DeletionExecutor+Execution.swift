@@ -136,6 +136,18 @@ extension DeletionExecutor {
             }
     }
 
+    /// A planner-built plan of project build output only, each gated on still being build output.
+    private static func isProjectBuildOutputPlan(_ plan: DeletionPlan) -> Bool {
+        let locationID = LocationCatalog.projectBuildFolders.id
+        return plan.isPlannerAuthorized
+            && !plan.isEmpty
+            && plan.affectedLocationIds == [locationID]
+            && plan.items.allSatisfy { item in
+                guard let path = item.validatedPath?.path else { return false }
+                return item.precondition == .projectBuildOutput(path: path) && item.id.hasPrefix(locationID + "-")
+            }
+    }
+
     private func admissionScope(
         for plan: DeletionPlan
     ) -> (locationIDs: Set<String>, gradleAcknowledgement: GradleCacheRiskAcknowledgement?)? {
@@ -159,6 +171,9 @@ extension DeletionExecutor {
         }
         if Self.isGradleDownloadPlan(plan) {
             authorizedIDs.insert(LocationCatalog.gradleDownloads.id)
+        }
+        if Self.isProjectBuildOutputPlan(plan) {
+            authorizedIDs.insert(LocationCatalog.projectBuildFolders.id)
         }
         let locationIDs = plan.affectedLocationIds.subtracting(authorizedIDs).union(
             policyGenerationAuthority.readOnlyLocationIDs(matching: plan.items)

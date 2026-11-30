@@ -29,6 +29,9 @@ public final class SettingsModel {
     public private(set) var launchAtLoginStatus: SMAppService.Status
     public private(set) var scanReminderEnabled: Bool
     public private(set) var protectedPaths: [URL]
+    /// Folders searched for Gradle and Flutter build output.
+    public private(set) var projectFolders: [URL]
+    public private(set) var projectFolderError: String?
     public private(set) var platformSelection: PlatformSelection
     private var storedPlatformSectionOrder: PlatformSectionOrder
     public private(set) var platformGeneration: UInt64 = 0
@@ -38,6 +41,7 @@ public final class SettingsModel {
             guard oldValue, !isDeletionExecuting else { return }
             platformSelectionError = SettingsControlPolicy.clearingBusyMessage(platformSelectionError)
             protectedPathError = SettingsControlPolicy.clearingBusyMessage(protectedPathError)
+            projectFolderError = SettingsControlPolicy.clearingBusyMessage(projectFolderError)
         }
     }
 
@@ -105,6 +109,7 @@ public final class SettingsModel {
 
     private let defaults: UserDefaults
     public let protectedPathsStore: ProtectedPathsStore
+    private let projectFoldersStore: ProjectFoldersStore
     public let policyGenerationAuthority: PolicyGenerationAuthority
     private let reminderScheduler: ScanReminderScheduler
     private let loginItemService: any LoginItemService
@@ -114,6 +119,7 @@ public final class SettingsModel {
     public init(
         defaults: UserDefaults = .standard,
         protectedPathsStore: ProtectedPathsStore = .shared,
+        projectFoldersStore: ProjectFoldersStore = .shared,
         policyGenerationAuthority: PolicyGenerationAuthority = PolicyGenerationAuthority(),
         reminderCenter: any ScanReminderCenter = UserNotificationReminderCenter(),
         loginItemService: any LoginItemService = SystemLoginItemService()
@@ -122,6 +128,7 @@ public final class SettingsModel {
         self.loginItemService = loginItemService
         reminderScheduler = ScanReminderScheduler(center: reminderCenter)
         self.protectedPathsStore = protectedPathsStore
+        self.projectFoldersStore = projectFoldersStore
         self.policyGenerationAuthority = policyGenerationAuthority
         launchAtLoginStatus = loginItemService.status
         scanReminderEnabled = defaults.bool(forKey: Keys.scanReminderEnabled)
@@ -141,6 +148,7 @@ public final class SettingsModel {
             readOnlyLocationIDs: Set(LocationCatalog.all.filter { $0.mutationPolicy == .readOnly }.map(\.id))
         )
         protectedPaths = protectedPathsStore.customPaths()
+        projectFolders = projectFoldersStore.folders()
 
         if scanReminderEnabled {
             startReminderScheduling()
@@ -398,3 +406,39 @@ public extension SettingsModel {
         }
     }
 #endif
+
+// MARK: - Project folders
+
+extension SettingsModel {
+    public func reportProjectFolderPickerFailure(_ error: any Error) {
+        projectFolderError = ProtectedPathPolicy.pickerFailureMessage(for: error)
+    }
+
+    public func addProjectFolder(_ url: URL) {
+        guard !isDeletionExecuting else {
+            projectFolderError = SettingsControlPolicy.projectFoldersBusyMessage
+            return
+        }
+        if let rejection = ProjectFolderPolicy.rejection(for: url, existing: projectFolders, protectedPaths: protectedPathPolicy) {
+            projectFolderError = rejection
+            return
+        }
+        projectFolderError = nil
+        advancePolicyGeneration(notify: false)
+        projectFoldersStore.addFolder(url)
+        projectFolders = projectFoldersStore.folders()
+        onPlatformSelectionChanged?(activeCatalog)
+    }
+
+    public func removeProjectFolder(_ url: URL) {
+        guard !isDeletionExecuting else {
+            projectFolderError = SettingsControlPolicy.projectFoldersBusyMessage
+            return
+        }
+        projectFolderError = nil
+        advancePolicyGeneration(notify: false)
+        projectFoldersStore.removeFolder(url)
+        projectFolders = projectFoldersStore.folders()
+        onPlatformSelectionChanged?(activeCatalog)
+    }
+}

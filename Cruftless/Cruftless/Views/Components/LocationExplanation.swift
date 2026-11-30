@@ -110,6 +110,16 @@ struct LocationExplanation {
             need it fail. Cruftless refuses anything a running Gradle daemon or Java process is using.
             """
         ),
+        LocationCatalog.projectBuildFolders.id: LocationExplanation(
+            description: """
+            Build output of the Gradle and Flutter projects in the folders you added in Settings: \
+            build, .gradle, .kotlin and .dart_tool.
+            """,
+            risk: """
+            The next build recreates them, so it takes longer. Clearing one while that project builds can fail \
+            the build. Cruftless never looks outside the folders you added, and never inside .git.
+            """
+        ),
         LocationCatalog.mavenRepository.id: LocationExplanation(
             description: "Maven’s local repository: dependencies downloaded by Maven and Gradle builds that use mavenLocal().",
             risk: """

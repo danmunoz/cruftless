@@ -10,6 +10,8 @@ public enum DeletionPrecondition: Sendable, Hashable {
     case androidStudioClosed
     /// No Gradle daemon of `version`, and no process running from or naming `entryPath`, may be running.
     case gradleIdle(entryPath: String, version: String?)
+    /// The folder at `path` must still be build output of a Gradle or Flutter project.
+    case projectBuildOutput(path: String)
 }
 
 /// Represents a distinct target to be deleted or mutated.

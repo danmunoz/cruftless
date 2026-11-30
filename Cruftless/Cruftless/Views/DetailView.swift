@@ -408,6 +408,17 @@ public struct DetailView: View {
             .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }
 
+    #Preview("Detail: project build folders") {
+        DetailView(
+            location: LocationCatalog.projectBuildFolders,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.projectBuildChildren),
+                for: LocationCatalog.projectBuildFolders.id
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
     #Preview("Detail: Gradle downloads") {
         DetailView(
             location: LocationCatalog.gradleDownloads,

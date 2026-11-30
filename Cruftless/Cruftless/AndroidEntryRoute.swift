@@ -1,14 +1,15 @@
 import CruftlessCore
 import Foundation
 
-/// The per-entry removal route of an Android location that is otherwise read-only: Studio caches or Gradle downloads.
+/// The per-entry removal route of an Android location that is otherwise read-only: Studio caches, Gradle downloads,
+/// or project build output.
 struct AndroidEntryRoute {
     let location: TrackedLocation
     private let protectedPaths: ProtectedPaths
     private let gradleRoots: [URL]
 
     init?(location: TrackedLocation, protectedPaths: ProtectedPaths) {
-        guard location.itemRemoval == .androidStudioCaches || location.itemRemoval == .gradleDownloads else { return nil }
+        guard [.androidStudioCaches, .gradleDownloads, .projectBuildOutput].contains(location.itemRemoval) else { return nil }
         self.location = location
         self.protectedPaths = protectedPaths
         gradleRoots = location.itemRemoval == .gradleDownloads ? location.resolveRoots() : []
@@ -23,6 +24,7 @@ struct AndroidEntryRoute {
         switch location.itemRemoval {
         case .androidStudioCaches: AndroidStudioCaches.isEligible(child, protectedPaths: protectedPaths)
         case .gradleDownloads: GradleDownloads.isEligible(child, roots: gradleRoots)
+        case .projectBuildOutput: ProjectBuildOutput.isRecognized(child.url, folders: ProjectFoldersStore.shared.folders())
         default: false
         }
     }
@@ -34,6 +36,8 @@ struct AndroidEntryRoute {
         case .gradleDownloads:
             guard let kind = GradleDownloads.kind(of: child.url, roots: gradleRoots) else { return nil }
             return GradleDownloads.title(for: child.name, kind: kind)
+        case .projectBuildOutput:
+            return ProjectBuildOutput.title(for: child.url)
         default:
             return nil
         }
@@ -48,6 +52,10 @@ struct AndroidEntryRoute {
         case .gradleDownloads:
             guard let kind = GradleDownloads.kind(of: child.url, roots: gradleRoots) else { return nil }
             return GradleDownloads.caption(for: child.name, kind: kind)
+        case .projectBuildOutput:
+            guard let project = ProjectBuildOutput.projectName(for: child.url) else { return nil }
+            guard let date = child.staleness.lastUsedDate else { return project }
+            return "\(project) · \(date.formatted(.relative(presentation: .named)))"
         default:
             return nil
         }
@@ -59,6 +67,8 @@ struct AndroidEntryRoute {
             try DeletionPlanner.androidStudioCaches(entries, in: location, context: context)
         case .gradleDownloads:
             try DeletionPlanner.gradleDownloads(entries, in: location, context: context, roots: gradleRoots)
+        case .projectBuildOutput:
+            try DeletionPlanner.projectBuildOutput(entries, in: location, context: context)
         default:
             throw DeletionPlanningError.readOnlyLocation(title: location.title)
         }

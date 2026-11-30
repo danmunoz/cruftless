@@ -27,6 +27,8 @@ public enum ItemRemoval: Sendable, Hashable {
     case androidStudioCaches
     /// Re-downloadable entries in Gradle User Home that no running Gradle process uses.
     case gradleDownloads
+    /// Gradle and Flutter build output inside folders the user chose.
+    case projectBuildOutput
 }
 
 /// Where a tracked location's size comes from.

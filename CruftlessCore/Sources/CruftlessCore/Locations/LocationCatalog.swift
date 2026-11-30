@@ -231,6 +231,7 @@ public enum LocationCatalog: Sendable {
         gradleDownloads,
         androidSDK,
         androidAVDs,
+        projectBuildFolders,
         mavenRepository,
         flutterPubCache,
         kotlinNative

@@ -58,7 +58,11 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
     }
 
     /// The folders the last scan measured; empty where there are no filesystem roots or every row already reveals.
+    /// Project build output lists the folders the user chose instead, since every build folder is already a row.
     private var paths: [LocationPath] {
+        if location.itemRemoval == .projectBuildOutput {
+            return model.settings.projectFolders.map { LocationPath(url: $0) }
+        }
         guard location.tier != .reveal,
               let entry = model.inventory?.entries.first(where: { $0.id == location.id }) else { return [] }
         return entry.roots.map { LocationPath(root: $0, platform: location.platform) }

@@ -30,7 +30,8 @@ public enum DrillDownProvider: Sendable {
 
         for root in roots {
             // A root that is itself a bundle is the leaf: the Xcode installs screen lists the installs, not the innards of Xcode.app.
-            if AtomicBundles.isAtomicBundle(root) {
+            // Each project build folder is a root of its own and a leaf too.
+            if AtomicBundles.isAtomicBundle(root) || location.id == LocationCatalog.projectBuildFolders.id {
                 children.append(
                     bundleRootEntry(
                         root: root,
@@ -288,5 +289,22 @@ public enum DrillDownProvider: Sendable {
         case .info:
             "Root-owned. Run sudo command in Terminal to delete."
         }
+    }
+}
+
+extension DrillDownProvider {
+    /// A root measured by the scan, listed as one row with the size the scan recorded.
+    static func leafEntry(root: URL, bytes: Int64, location: TrackedLocation) -> ChildEntry {
+        var statBuf = stat()
+        let mtime = lstat(ProtectedPaths.normalize(root), &statBuf) == 0 ? statBuf.st_mtimespec : timespec()
+        return ChildEntry(
+            id: "\(location.id)-\(ProtectedPaths.normalize(root))",
+            name: root.lastPathComponent,
+            url: root,
+            reclaimableBytes: bytes,
+            staleness: calculateStaleness(url: root, source: location.stalenessSource, statMtime: mtime),
+            tier: location.tier,
+            consequence: location.consequence
+        )
     }
 }
