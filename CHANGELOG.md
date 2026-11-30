@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Show where each Detail screen's files live, with Copy and Show in Finder
+  buttons beside the folder's path.
+- Show an item's folder in Finder from the folder button that appears on
+  hover, or copy its path from the row's context menu. An item that is gone
+  opens its nearest remaining folder.
+
+### Changed
+
+- Android roots' source and volume now appear above their path in the
+  Detail band instead of in the list.
+
 ## [1.5.0]
 
 ### Added

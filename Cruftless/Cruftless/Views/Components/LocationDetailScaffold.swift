@@ -57,6 +57,13 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
         location.supportsBatchSelection
     }
 
+    /// The folders the last scan measured; empty where there are no filesystem roots or every row already reveals.
+    private var paths: [LocationPath] {
+        guard location.tier != .reveal,
+              let entry = model.inventory?.entries.first(where: { $0.id == location.id }) else { return [] }
+        return entry.roots.map { LocationPath(root: $0, platform: location.platform) }
+    }
+
     private var selectionSession: CleanupSelectionSession? {
         model.isSelecting(in: location) ? model.cleanupSessions[location.id] : nil
     }
@@ -67,7 +74,7 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
                 infoButton
             }
             Hairline()
-            LocationTierStrip(location: location)
+            LocationTierStrip(location: location, paths: paths)
             Hairline()
             if let selectionSession {
                 SelectionModeControls(model: model, session: selectionSession)

@@ -38,18 +38,6 @@ public struct DetailView: View {
         children.reduce(0) { $0 + $1.reclaimableBytes }
     }
 
-    private var sourcePaths: [String] {
-        guard let entry = model.inventory?.entries.first(where: { $0.id == location.id }) else { return [] }
-        return entry.roots.map { root in
-            let path = root.url.path(percentEncoded: false)
-            guard location.platform == .android else { return path }
-            let provenance = [root.source, root.layout.map { "\($0), volume \(root.volumeIdentifier ?? "unknown")" }]
-                .compactMap { $0 }
-                .joined(separator: " · ")
-            return "\(provenance.isEmpty ? "Android root" : provenance) · \(path)"
-        }
-    }
-
     private var batchableChildren: [ChildEntry] {
         children.filter { !$0.isFlagged }
     }
@@ -80,7 +68,6 @@ public struct DetailView: View {
     private var hasNotes: Bool {
         contents?.inventoryIssue != nil
             || !(contents?.androidSDKDiagnostics.isEmpty ?? true)
-            || (location.platform == .android && !sourcePaths.isEmpty)
     }
 
     public var body: some View {
@@ -135,7 +122,7 @@ public struct DetailView: View {
         .padding(.vertical, 8)
     }
 
-    /// Location-level notices that belong above the rows: inventory issues, SDK diagnostics, and Android root provenance.
+    /// Location-level notices that belong above the rows: inventory issues and SDK diagnostics.
     private var notes: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let issue = contents?.inventoryIssue {
@@ -163,17 +150,6 @@ public struct DetailView: View {
                 .padding(7)
                 .background(.orange.opacity(0.08), in: .rect(cornerRadius: 6))
             }
-
-            if location.platform == .android {
-                ForEach(sourcePaths, id: \.self) { path in
-                    Text(path)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, PopoverMetrics.rowInset)
@@ -191,6 +167,7 @@ public struct DetailView: View {
             sizeBytes: child.reclaimableBytes,
             flagTint: child.isFlagged ? DesignTokens.tierColor(for: child.tier) : nil,
             action: rowAction(for: child, gradleCacheRoots: cacheRoots),
+            reveal: location.tier == .reveal ? nil : child.url,
             isReadOnly: location.mutationPolicy == .readOnly && !isRiskEligibleGradleEntry && !isAndroidDevice(child)
                 && !isAndroidSDKPackage(child)
         ) {
