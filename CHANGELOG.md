@@ -11,6 +11,9 @@
   opens its nearest remaining folder.
 - Clear Android Studio's temporary files, indexes and caches while Studio is
   closed. Local History, plugins and settings are never deleted.
+- Gradle downloads: list and clear the JDKs Gradle toolchains downloaded,
+  wrapper distributions and daemon logs. Anything a running Gradle daemon or
+  Java process uses is refused.
 
 ### Changed
 

@@ -35,6 +35,8 @@ public enum DesignTokens {
             "Device data"
         case LocationCatalog.androidStudioSystem.id:
             "Partly rebuildable"
+        case LocationCatalog.gradleDownloads.id:
+            "Downloads again"
         case LocationCatalog.androidSDK.id:
             "Read only"
         default:

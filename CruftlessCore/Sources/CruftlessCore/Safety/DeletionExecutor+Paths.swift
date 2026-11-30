@@ -25,6 +25,9 @@ extension DeletionExecutor {
                 if location?.itemRemoval == .androidStudioCaches {
                     return Self.revalidateAndroidStudioCacheRequest(request, protectedPaths: policy)
                 }
+                if location?.itemRemoval == .gradleDownloads {
+                    return Self.revalidateGradleDownloadRequest(request, protectedPaths: policy)
+                }
                 guard !policy.isProtected(request.validatedPath.url),
                       !policy.containsProtectedDescendant(in: request.validatedPath.url)
                 else { return false }
@@ -84,6 +87,24 @@ extension DeletionExecutor {
         do {
             let validated = try PathGuard(roots: [], protectedPaths: protectedPaths)
                 .validateAndroidStudioCacheEntry(request.validatedPath.url)
+            return validated.path == request.validatedPath.path
+        } catch {
+            return false
+        }
+    }
+
+    private static func revalidateGradleDownloadRequest(
+        _ request: PathDeletionRequest,
+        protectedPaths: ProtectedPaths
+    ) -> Bool {
+        guard case let .gradleIdle(entryPath, _) = request.precondition,
+              entryPath == request.validatedPath.path,
+              request.affectedLocationIds == [LocationCatalog.gradleDownloads.id],
+              request.target.id.hasPrefix(LocationCatalog.gradleDownloads.id + "-")
+        else { return false }
+        do {
+            let validated = try PathGuard(roots: [], protectedPaths: protectedPaths)
+                .validateGradleDownloadEntry(request.validatedPath.url)
             return validated.path == request.validatedPath.path
         } catch {
             return false

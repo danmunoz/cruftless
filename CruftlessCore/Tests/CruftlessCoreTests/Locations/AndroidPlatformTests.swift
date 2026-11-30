@@ -25,7 +25,7 @@ struct AndroidPlatformTests {
     @Test("Every Android inventory location is read-only and excluded from reclaimable totals")
     func androidLocationsAreReadOnly() {
         let locations = LocationCatalog.all.filter { $0.platform == .android }
-        #expect(locations.count == 4)
+        #expect(locations.count == 5)
         #expect(locations.allSatisfy { $0.mutationPolicy == .readOnly && $0.tier == .info })
         #expect(PlatformSelection.androidOnly.catalog().locations == locations)
     }

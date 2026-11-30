@@ -75,6 +75,10 @@ public enum DrillDownProvider: Sendable {
                 continue
             }
 
+            if location.id == LocationCatalog.gradleDownloads.id, Self.isGradleBookkeeping(name) {
+                continue
+            }
+
             let childURL = root.appendingPathComponent(name)
             let childPath = (path as NSString).appendingPathComponent(name)
 
@@ -121,6 +125,11 @@ public enum DrillDownProvider: Sendable {
         }
 
         return children
+    }
+
+    /// Lock files and cache tags Gradle keeps beside its downloads: a few bytes each, never a row.
+    private static func isGradleBookkeeping(_ name: String) -> Bool {
+        name == "CACHEDIR.TAG" || name.hasSuffix(".lock") || name.hasSuffix(".lck")
     }
 
     /// A root that is a bundle becomes a single entry naming the bundle itself.

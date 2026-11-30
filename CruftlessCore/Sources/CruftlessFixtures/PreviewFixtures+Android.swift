@@ -26,5 +26,28 @@
                 entry("plugins", bytes: 4_300_000)
             ]
         }()
+
+        /// Gradle User Home downloads: a JDK, its archive, a wrapper distribution and daemon logs.
+        static let gradleDownloadChildren: [ChildEntry] = {
+            let gradle = "\(NSHomeDirectory())/.gradle"
+            func entry(_ relativePath: String, bytes: Int64) -> ChildEntry {
+                let path = "\(gradle)/\(relativePath)"
+                return ChildEntry(
+                    id: "\(LocationCatalog.gradleDownloads.id)-\(path)",
+                    name: (relativePath as NSString).lastPathComponent,
+                    url: URL(fileURLWithPath: path),
+                    reclaimableBytes: bytes,
+                    staleness: StalenessInfo(lastUsedDate: nil),
+                    tier: LocationCatalog.gradleDownloads.tier,
+                    consequence: LocationCatalog.gradleDownloads.consequence
+                )
+            }
+            return [
+                entry("jdks/jetbrains_s_r_o_-25-aarch64-os_x.2", bytes: 657_000_000),
+                entry("jdks/jbrsdk_jcef-25.0.4.1-osx-aarch64-b583.48.tar.gz", bytes: 380_000_000),
+                entry("wrapper/dists/gradle-9.7.1-bin", bytes: 164_000_000),
+                entry("daemon/9.7.1", bytes: 38_000_000)
+            ]
+        }()
     }
 #endif

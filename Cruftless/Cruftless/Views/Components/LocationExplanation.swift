@@ -100,6 +100,16 @@ struct LocationExplanation {
             Cruftless requires separate risk acceptance before cleanup.
             """
         ),
+        LocationCatalog.gradleDownloads.id: LocationExplanation(
+            description: """
+            JDKs that Gradle toolchains downloaded, the Gradle versions your projects' wrappers downloaded, \
+            and daemon logs, all in Gradle User Home.
+            """,
+            risk: """
+            The next build that needs a cleared JDK or Gradle version downloads it again, and offline builds that \
+            need it fail. Cruftless refuses anything a running Gradle daemon or Java process is using.
+            """
+        ),
         LocationCatalog.androidSDK.id: LocationExplanation(
             description: "Android development packages, including build tools, platform versions, and emulator system images.",
             risk: """

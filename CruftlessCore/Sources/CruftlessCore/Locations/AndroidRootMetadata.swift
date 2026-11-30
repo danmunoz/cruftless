@@ -79,6 +79,8 @@ extension RootResolver {
             return isDefault ? "Android Studio system directory" : "Android Studio idea.system.path"
         case "gradleCaches":
             return environment["GRADLE_USER_HOME"] == nil ? "Default Gradle cache" : "GRADLE_USER_HOME/caches"
+        case "gradleDownloads":
+            return environment["GRADLE_USER_HOME"] == nil ? "Default Gradle User Home" : "GRADLE_USER_HOME"
         case "androidSDK":
             return sdkRootSource(environment)
         case "androidAVDs":
@@ -98,6 +100,10 @@ extension RootResolver {
             return root.lastPathComponent == "caches"
                 ? "Recognized Gradle caches directory"
                 : "Gradle cache layout not verified"
+        case "gradleDownloads":
+            return GradleDownloads.rootRole(root) != nil
+                ? "Recognized Gradle download directory"
+                : "Gradle download layout not verified"
         case "androidSDK":
             let expected = Set(["platforms", "build-tools", "platform-tools", "system-images", "ndk", "cmake", "licenses"])
             let names = FileAccessAudit.contentsOfDirectory(atPath: root.path(percentEncoded: false)) ?? []

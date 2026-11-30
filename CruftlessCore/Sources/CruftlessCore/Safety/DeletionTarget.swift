@@ -8,6 +8,8 @@ public enum DeletionPrecondition: Sendable, Hashable {
     case derivedDataProjectMissing(folder: URL, workspacePath: String, name: String)
     /// No Android Studio process may be running.
     case androidStudioClosed
+    /// No Gradle daemon of `version`, and no process running from or naming `entryPath`, may be running.
+    case gradleIdle(entryPath: String, version: String?)
 }
 
 /// Represents a distinct target to be deleted or mutated.

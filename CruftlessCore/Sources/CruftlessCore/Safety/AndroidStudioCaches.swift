@@ -57,6 +57,11 @@ public enum AndroidStudioProcess {
 
     /// Executable paths of every process the current user can inspect.
     static func runningExecutablePaths() -> [String] {
+        runningExecutablePathsByPID().map(\.path)
+    }
+
+    /// Each inspectable process with its executable path.
+    static func runningExecutablePathsByPID() -> [(pid: pid_t, path: String)] {
         let capacity = proc_listallpids(nil, 0)
         guard capacity > 0 else { return [] }
         var pids = [pid_t](repeating: 0, count: Int(capacity) + 64)
@@ -68,8 +73,10 @@ public enum AndroidStudioProcess {
         return pids.prefix(Int(count)).compactMap { pid in
             guard pid > 0 else { return nil }
             let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
-            guard length > 0 else { return nil }
-            return String(bytes: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, encoding: .utf8)
+            guard length > 0,
+                  let path = String(bytes: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, encoding: .utf8)
+            else { return nil }
+            return (pid, path)
         }
     }
 }

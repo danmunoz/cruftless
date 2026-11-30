@@ -273,6 +273,10 @@ public actor DeletionExecutor {
             return nil
         case .androidStudioClosed:
             return AndroidStudioProcess.isRunning() ? "Android Studio is open" : nil
+        case let .gradleIdle(entryPath, version):
+            return GradleProcessSnapshot.current().isUsing(entryPath: entryPath, version: version)
+                ? "a running Gradle process is using it"
+                : nil
         }
     }
 

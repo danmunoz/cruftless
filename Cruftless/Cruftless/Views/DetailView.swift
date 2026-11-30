@@ -87,8 +87,10 @@ public struct DetailView: View {
         } footerTrailing: {
             if offersClearAll {
                 clearAllFooter
-            } else if !studioCacheChildren.isEmpty {
-                clearStudioCachesFooter
+            } else if let route = entryRoute, !routeChildren.isEmpty {
+                Button(route.footerLabel) { planEntries(routeChildren) }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
             }
         }
     }
@@ -158,23 +160,21 @@ public struct DetailView: View {
         .padding(.bottom, 6)
     }
 
-    private var isStudioCaches: Bool {
-        location.itemRemoval == .androidStudioCaches
+    /// Studio caches and Gradle downloads: read-only locations with a narrow per-entry route.
+    private var entryRoute: AndroidEntryRoute? {
+        AndroidEntryRoute(location: location, protectedPaths: model.settings.protectedPathPolicy)
     }
 
-    /// The Studio entries that Clear Caches covers: every recognized one, never Local History or settings.
-    private var studioCacheChildren: [ChildEntry] {
-        guard isStudioCaches else { return [] }
-        return children.filter(isStudioCache)
+    /// Every entry the route can clear; Local History, settings and Gradle bookkeeping never are.
+    private var routeChildren: [ChildEntry] {
+        guard let route = entryRoute else { return [] }
+        return children.filter(route.isEligible)
     }
 
-    private func isStudioCache(_ child: ChildEntry) -> Bool {
-        isStudioCaches && AndroidStudioCaches.isEligible(child, protectedPaths: model.settings.protectedPathPolicy)
-    }
-
-    private func planStudioCaches(_ entries: [ChildEntry]) {
+    private func planEntries(_ entries: [ChildEntry]) {
+        guard let route = entryRoute else { return }
         model.plan { context in
-            try DeletionPlanner.androidStudioCaches(entries, in: location, context: context)
+            try route.plan(entries, context: context)
         }
     }
 
@@ -182,22 +182,25 @@ public struct DetailView: View {
         let cacheRoots = location.id == LocationCatalog.gradleCaches.id ? location.resolveRoots() : []
         let isRiskEligibleGradleEntry = location.id == LocationCatalog.gradleCaches.id
             && GradleCacheEntryPolicy.isEligible(child, cacheRoots: cacheRoots)
-        let isStudioCacheEntry = isStudioCache(child)
+        let route = entryRoute
+        let isRouteEntry = route?.isEligible(child) ?? false
         return PopoverRow(
             icon: nil,
-            title: displayName(for: child),
+            title: route?.title(for: child) ?? displayName(for: child),
             titleTag: isDerivedData && child.isOrphanedProject ? .orphaned : nil,
             sizeBytes: child.reclaimableBytes,
             flagTint: child.isFlagged ? DesignTokens.tierColor(for: child.tier) : nil,
-            action: rowAction(for: child, gradleCacheRoots: cacheRoots),
+            action: isRouteEntry
+                ? RowAction("Clear") { planEntries([child]) }
+                : rowAction(for: child, gradleCacheRoots: cacheRoots),
             reveal: location.tier == .reveal ? nil : child.url,
             isReadOnly: location.mutationPolicy == .readOnly && !isRiskEligibleGradleEntry && !isAndroidDevice(child)
-                && !isAndroidSDKPackage(child) && !isStudioCacheEntry
+                && !isAndroidSDKPackage(child) && !isRouteEntry
         ) {
             if isDerivedData {
                 DerivedDataWorkspaceCaption(workspace: child.workspace)
-            } else if isStudioCaches, let version = AndroidStudioCaches.versionTitle(for: child.url) {
-                Text(isStudioCacheEntry ? version : "\(version) · kept")
+            } else if let caption = route?.caption(for: child, isEligible: isRouteEntry) {
+                Text(caption)
                     .foregroundStyle(.secondary)
             }
         }
@@ -218,10 +221,6 @@ public struct DetailView: View {
         }
         if isAndroidSDKPackage(child) {
             return RowAction("Remove", isDestructive: true) { model.requestAndroidSDKPackageRemoval(child) }
-        }
-        if isStudioCaches {
-            guard isStudioCache(child) else { return nil }
-            return RowAction("Clear") { planStudioCaches([child]) }
         }
         if location.id == LocationCatalog.gradleCaches.id {
             guard GradleCacheEntryPolicy.isEligible(child, cacheRoots: gradleCacheRoots) else {
@@ -267,17 +266,8 @@ public struct DetailView: View {
         }
     }
 
-    private var clearStudioCachesFooter: some View {
-        Button("Clear Caches") { planStudioCaches(studioCacheChildren) }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-    }
-
     private func displayName(for child: ChildEntry) -> String {
-        if isStudioCaches, let title = AndroidStudioCaches.title(for: child.name) {
-            return title
-        }
-        return switch location.id {
+        switch location.id {
         case LocationCatalog.deviceSupport.id:
             Naming.deviceSupportFolder(child.name)
         case LocationCatalog.derivedData.id:
@@ -374,6 +364,17 @@ public struct DetailView: View {
             model: .previewDrillDown(
                 .children(PreviewFixtures.androidStudioChildren),
                 for: LocationCatalog.androidStudioSystem.id
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Gradle downloads") {
+        DetailView(
+            location: LocationCatalog.gradleDownloads,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.gradleDownloadChildren),
+                for: LocationCatalog.gradleDownloads.id
             )
         )
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
