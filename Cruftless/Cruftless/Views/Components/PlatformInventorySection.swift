@@ -67,18 +67,7 @@ struct PlatformInventorySection: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, PopoverMetrics.rowInset)
                 .padding(.top, 6)
-                .padding(.bottom, platform == .android ? 0 : 2)
-
-            if platform == .android {
-                Text("Maven, Flutter and Kotlin/Native are read-only")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                    .padding(.horizontal, PopoverMetrics.rowInset)
-                    .padding(.bottom, 2)
-                    .help(Self.androidNotice)
-                    .accessibilityLabel(Self.androidNotice)
-            }
+                .padding(.bottom, 2)
 
             ForEach(sizedRows) { entry in
                 row(for: entry)
@@ -132,13 +121,6 @@ struct PlatformInventorySection: View {
         .accessibilityHint("Shows or hides locations that hold nothing to clean.")
         .accessibilityIdentifier("inventory.empty-toggle.\(platform.rawValue)")
     }
-
-    private static let androidNotice =
-        "Android Studio caches clear while Studio is closed; Local History and settings stay. "
-            + "Eligible Gradle cache folders can be cleared after a one-time risk review. "
-            + "Gradle downloads and project build folders can be cleared when nothing is using them. "
-            + "Stopped virtual devices and unused SDK packages can be removed one at a time after review. "
-            + "Maven, Flutter and Kotlin/Native are read-only."
 
     private func row(for entry: InventoryEntry) -> some View {
         CategoryRowView(
