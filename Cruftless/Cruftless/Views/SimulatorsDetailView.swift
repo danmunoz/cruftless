@@ -150,6 +150,7 @@ public struct SimulatorsDetailView: View {
                     accessibilityLabel: device.deviceSet.kind == .xctest ? "Delete Test Simulator" : nil
                 ) { plan(.delete, for: device) }
                 : nil,
+            reveal: device.deviceDirectory,
             allowsTallCaption: true
         ) {
             deviceStatusCaption(device, status: "Can't boot")
@@ -170,6 +171,7 @@ public struct SimulatorsDetailView: View {
                     for: device
                 ) } : nil)
                 : eraseAction(for: device),
+            reveal: device.deviceDirectory,
             allowsTallCaption: true,
             onSelect: canExpand ? { toggle(device) } : nil,
             caption: { deviceCaption(device) }

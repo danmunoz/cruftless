@@ -4,6 +4,7 @@ import Foundation
 public enum SettingsControlPolicy: Sendable {
     public static let platformSelectionBusyMessage = "Platform selection is unavailable while a deletion is running."
     public static let protectedPathsBusyMessage = "Protected paths cannot change while a deletion is running."
+    public static let projectFoldersBusyMessage = "Project folders cannot change while a deletion is running."
 
     /// A platform stays on while it is the only one selected, and every toggle locks during a deletion.
     public static func isPlatformToggleDisabled(

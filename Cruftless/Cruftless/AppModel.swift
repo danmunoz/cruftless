@@ -197,23 +197,22 @@ public final class AppModel {
     }
 
     public func checkRunningApps() {
-        guard activeCatalog.selection.platforms.contains(.apple) else {
-            runningApps = nil
-            return
+        let platforms = activeCatalog.selection.platforms
+        let bundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        var names: [String] = []
+        if platforms.contains(.apple) {
+            if bundleIDs.contains("com.apple.dt.Xcode") { names.append(RunningDeveloperApps.xcode) }
+            if bundleIDs.contains("com.apple.iphonesimulator") { names.append(RunningDeveloperApps.simulator) }
         }
-        let running = NSWorkspace.shared.runningApplications
-        let xcodeRunning = running.contains { $0.bundleIdentifier == "com.apple.dt.Xcode" }
-        let simRunning = running.contains { $0.bundleIdentifier == "com.apple.iphonesimulator" }
-
-        if xcodeRunning, simRunning {
-            runningApps = .both
-        } else if xcodeRunning {
-            runningApps = .xcode
-        } else if simRunning {
-            runningApps = .simulator
-        } else {
-            runningApps = nil
+        var daemonVersions: Set<String> = []
+        if platforms.contains(.android) {
+            if bundleIDs.contains(where: { $0.hasPrefix("com.google.android.studio") }) {
+                names.append(RunningDeveloperApps.androidStudio)
+            }
+            daemonVersions = GradleProcessSnapshot.current().daemonVersions
+            if !daemonVersions.isEmpty { names.append(RunningDeveloperApps.gradle) }
         }
+        runningApps = RunningDeveloperApps(names: names, gradleDaemonVersions: daemonVersions)
     }
 
     /// Rescans everything.

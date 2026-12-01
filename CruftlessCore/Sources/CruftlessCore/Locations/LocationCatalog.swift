@@ -153,13 +153,15 @@ public enum LocationCatalog: Sendable {
     public static let androidStudioSystem = TrackedLocation(
         id: "androidStudioSystem",
         platform: .android,
-        title: "Android Studio system files",
+        title: "Android Studio caches",
         icon: .symbol("wrench.and.screwdriver"),
         tier: .info,
         hasDrillDown: true,
         stalenessSource: .topLevelMtime,
         mutationPolicy: .readOnly,
-        consequence: "Read-only inventory. Local History and other persistent IDE state are included.",
+        itemRemoval: .androidStudioCaches,
+        consequence: "Studio rebuilds temporary files, indexes and caches; Local History and settings stay. "
+            + "Clear them while Android Studio is closed.",
         discoveryIssue: RootResolver.androidStudioSystemIssue,
         resolveRoots: RootResolver.androidStudioSystemRoots
     )
@@ -226,7 +228,12 @@ public enum LocationCatalog: Sendable {
         simulatorDyldCache,
         androidStudioSystem,
         gradleCaches,
+        gradleDownloads,
         androidSDK,
-        androidAVDs
+        androidAVDs,
+        projectBuildFolders,
+        mavenRepository,
+        flutterPubCache,
+        kotlinNative
     ]
 }

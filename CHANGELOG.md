@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Show where each Detail screen's files live, with Copy and Show in Finder
+  buttons beside the folder's path.
+- Show an item's folder in Finder from the folder button that appears on
+  hover, or copy its path from the row's context menu. An item that is gone
+  opens its nearest remaining folder.
+- Clear Android Studio's temporary files, indexes and caches while Studio is
+  closed. Local History, plugins and settings are never deleted.
+- Gradle downloads: list and clear the JDKs Gradle toolchains downloaded,
+  wrapper distributions and daemon logs. Anything a running Gradle daemon or
+  Java process uses is refused.
+- The footer names Android Studio and running Gradle daemons as it does Xcode
+  and Simulator, and their Detail screens say what stays while they run.
+- List the Maven local repository, Flutter's package cache and Kotlin/Native
+  downloads, read-only, with their folders one click away.
+- Project build folders: add your project folders in Settings > General, and
+  Cruftless lists and clears the build output of the Gradle and Flutter
+  projects inside them. It never searches anywhere else, and asks before
+  looking in Documents or Desktop.
+
+### Changed
+
+- Android roots' source and volume now appear above their path in the
+  Detail band instead of in the list.
+
 ## [1.5.0]
 
 ### Added

@@ -38,18 +38,6 @@ public struct DetailView: View {
         children.reduce(0) { $0 + $1.reclaimableBytes }
     }
 
-    private var sourcePaths: [String] {
-        guard let entry = model.inventory?.entries.first(where: { $0.id == location.id }) else { return [] }
-        return entry.roots.map { root in
-            let path = root.url.path(percentEncoded: false)
-            guard location.platform == .android else { return path }
-            let provenance = [root.source, root.layout.map { "\($0), volume \(root.volumeIdentifier ?? "unknown")" }]
-                .compactMap { $0 }
-                .joined(separator: " · ")
-            return "\(provenance.isEmpty ? "Android root" : provenance) · \(path)"
-        }
-    }
-
     private var batchableChildren: [ChildEntry] {
         children.filter { !$0.isFlagged }
     }
@@ -80,7 +68,6 @@ public struct DetailView: View {
     private var hasNotes: Bool {
         contents?.inventoryIssue != nil
             || !(contents?.androidSDKDiagnostics.isEmpty ?? true)
-            || (location.platform == .android && !sourcePaths.isEmpty)
     }
 
     public var body: some View {
@@ -100,6 +87,10 @@ public struct DetailView: View {
         } footerTrailing: {
             if offersClearAll {
                 clearAllFooter
+            } else if let route = entryRoute, !routeChildren.isEmpty {
+                Button(route.footerLabel) { planEntries(routeChildren) }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
             }
         }
     }
@@ -112,6 +103,10 @@ public struct DetailView: View {
 
             if let planFailure = model.planFailure {
                 NoticeStrip(symbol: "hand.raised.fill", tint: .red, text: planFailure)
+            }
+
+            if let runningNotice {
+                NoticeStrip(symbol: "exclamationmark.triangle.fill", tint: .orange, text: runningNotice)
             }
 
             if let orphanedProjects {
@@ -135,7 +130,7 @@ public struct DetailView: View {
         .padding(.vertical, 8)
     }
 
-    /// Location-level notices that belong above the rows: inventory issues, SDK diagnostics, and Android root provenance.
+    /// Location-level notices that belong above the rows: inventory issues and SDK diagnostics.
     private var notes: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let issue = contents?.inventoryIssue {
@@ -163,39 +158,69 @@ public struct DetailView: View {
                 .padding(7)
                 .background(.orange.opacity(0.08), in: .rect(cornerRadius: 6))
             }
-
-            if location.platform == .android {
-                ForEach(sourcePaths, id: \.self) { path in
-                    Text(path)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, PopoverMetrics.rowInset)
         .padding(.bottom, 6)
     }
 
+    /// Why some rows here cannot be cleared right now: Studio is open, or a Gradle daemon holds its version.
+    private var runningNotice: String? {
+        guard let running = model.runningApps else { return nil }
+        switch location.itemRemoval {
+        case .androidStudioCaches where running.isAndroidStudioRunning:
+            return "Android Studio is open. Quit it to clear its caches."
+        case .gradleDownloads where !running.gradleDaemonVersions.isEmpty:
+            let versions = running.gradleDaemonVersions.sorted().map { "Gradle \($0)" }
+            let list = ListFormatter.localizedString(byJoining: versions)
+            return "A daemon is running \(list). Its distribution and logs stay until it stops."
+        default:
+            return nil
+        }
+    }
+
+    /// Studio caches, Gradle downloads and project build output: read-only locations with a narrow per-entry route.
+    private var entryRoute: AndroidEntryRoute? {
+        AndroidEntryRoute(location: location, protectedPaths: model.settings.protectedPathPolicy)
+    }
+
+    /// Every entry the route can clear; Local History, settings and Gradle bookkeeping never are.
+    private var routeChildren: [ChildEntry] {
+        guard let route = entryRoute else { return [] }
+        return children.filter(route.isEligible)
+    }
+
+    private func planEntries(_ entries: [ChildEntry]) {
+        guard let route = entryRoute else { return }
+        model.plan { context in
+            try route.plan(entries, context: context)
+        }
+    }
+
     private func childRow(_ child: ChildEntry) -> some View {
         let cacheRoots = location.id == LocationCatalog.gradleCaches.id ? location.resolveRoots() : []
         let isRiskEligibleGradleEntry = location.id == LocationCatalog.gradleCaches.id
             && GradleCacheEntryPolicy.isEligible(child, cacheRoots: cacheRoots)
+        let route = entryRoute
+        let isRouteEntry = route?.isEligible(child) ?? false
         return PopoverRow(
             icon: nil,
-            title: displayName(for: child),
+            title: route?.title(for: child) ?? displayName(for: child),
             titleTag: isDerivedData && child.isOrphanedProject ? .orphaned : nil,
             sizeBytes: child.reclaimableBytes,
             flagTint: child.isFlagged ? DesignTokens.tierColor(for: child.tier) : nil,
-            action: rowAction(for: child, gradleCacheRoots: cacheRoots),
+            action: isRouteEntry
+                ? RowAction("Clear") { planEntries([child]) }
+                : rowAction(for: child, gradleCacheRoots: cacheRoots),
+            reveal: location.tier == .reveal ? nil : child.url,
             isReadOnly: location.mutationPolicy == .readOnly && !isRiskEligibleGradleEntry && !isAndroidDevice(child)
-                && !isAndroidSDKPackage(child)
+                && !isAndroidSDKPackage(child) && !isRouteEntry
         ) {
             if isDerivedData {
                 DerivedDataWorkspaceCaption(workspace: child.workspace)
+            } else if let caption = route?.caption(for: child, isEligible: isRouteEntry) {
+                Text(caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .help(location.platform == .android ? child.url.path(percentEncoded: false) : child.name)
@@ -347,6 +372,59 @@ public struct DetailView: View {
                 .children(PreviewFixtures.xcodeInstallChildren),
                 for: LocationCatalog.xcodeInstalls.id,
                 entries: PreviewFixtures.accessNeedEntries
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Android Studio caches") {
+        DetailView(
+            location: LocationCatalog.androidStudioSystem,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.androidStudioChildren),
+                for: LocationCatalog.androidStudioSystem.id
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Android Studio caches, Studio open") {
+        let model = AppModel.previewDrillDown(
+            .children(PreviewFixtures.androidStudioChildren),
+            for: LocationCatalog.androidStudioSystem.id
+        )
+        model.runningApps = .previewAndroid
+        return DetailView(location: LocationCatalog.androidStudioSystem, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Gradle downloads, daemon running") {
+        let model = AppModel.previewDrillDown(
+            .children(PreviewFixtures.gradleDownloadChildren),
+            for: LocationCatalog.gradleDownloads.id
+        )
+        model.runningApps = .previewAndroid
+        return DetailView(location: LocationCatalog.gradleDownloads, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: project build folders") {
+        DetailView(
+            location: LocationCatalog.projectBuildFolders,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.projectBuildChildren),
+                for: LocationCatalog.projectBuildFolders.id
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: Gradle downloads") {
+        DetailView(
+            location: LocationCatalog.gradleDownloads,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.gradleDownloadChildren),
+                for: LocationCatalog.gradleDownloads.id
             )
         )
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)

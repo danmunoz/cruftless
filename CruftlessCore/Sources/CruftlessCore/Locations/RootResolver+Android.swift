@@ -200,14 +200,16 @@ extension RootResolver {
     }
 
     static func gradleCacheRoots(home: URL, environment: [String: String]) -> [URL] {
-        let gradleHome: URL
-        if let value = environment["GRADLE_USER_HOME"] {
-            guard let resolved = absoluteAndroidPath(value) else { return [] }
-            gradleHome = resolved
-        } else {
-            gradleHome = home.appendingPathComponent(".gradle", isDirectory: true)
-        }
+        guard let gradleHome = gradleUserHome(home: home, environment: environment) else { return [] }
         return usableAndroidRoot(gradleHome.appendingPathComponent("caches", isDirectory: true), home: home).map { [$0] } ?? []
+    }
+
+    /// `GRADLE_USER_HOME` when it is a usable absolute path, `~/.gradle` when unset, `nil` when set to anything else.
+    static func gradleUserHome(home: URL, environment: [String: String]) -> URL? {
+        if let value = environment["GRADLE_USER_HOME"] {
+            return absoluteAndroidPath(value)
+        }
+        return home.appendingPathComponent(".gradle", isDirectory: true)
     }
 
     static func androidSDKRoots(home: URL, environment: [String: String]) -> [URL] {

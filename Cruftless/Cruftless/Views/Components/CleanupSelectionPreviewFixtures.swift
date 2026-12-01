@@ -104,7 +104,7 @@
                 )
             ], confirmLabel: "Shut Down, Delete and Erase")
             session.reviewFreeSpaceBytes = 1_600_000_000
-            model.runningApps = .both
+            model.runningApps = .previewXcodeAndSimulator
             return model
         }
 

@@ -60,6 +60,8 @@ struct PopoverRow<Caption: View>: View {
     var action: RowAction?
     /// Optional rescan action shown on hover.
     var rescan: (() -> Void)?
+    /// Folder shown in Finder from the hover controls and the context menu.
+    var reveal: URL?
     var showsChevron: Bool = false
     /// A location the app cannot delete from (the root-owned dyld cache).
     var isReadOnly: Bool = false
@@ -80,7 +82,7 @@ struct PopoverRow<Caption: View>: View {
     #endif
 
     private var isInteractive: Bool {
-        onSelect != nil || action != nil || rescan != nil
+        onSelect != nil || action != nil || rescan != nil || reveal != nil
     }
 
     private var isFocusVisible: Bool {
@@ -128,6 +130,10 @@ struct PopoverRow<Caption: View>: View {
         .accessibilityHint(accessibilityHint)
         .accessibilityAddTraits(onSelect != nil ? .isButton : [])
         .accessibilityActions {
+            if let reveal {
+                Button("Show in Finder") { FinderActions.reveal(reveal) }
+                Button("Copy Path") { FinderActions.copyPath(reveal) }
+            }
             if let rescan {
                 Button("Rescan", action: rescan)
             }
@@ -138,6 +144,13 @@ struct PopoverRow<Caption: View>: View {
         .contextMenu {
             if let onSelect, showsChevron {
                 Button("Show Details", action: onSelect)
+            }
+            if let reveal {
+                Button("Show in Finder") { FinderActions.reveal(reveal) }
+                Button("Copy Path") { FinderActions.copyPath(reveal) }
+                if rescan != nil || action != nil {
+                    Divider()
+                }
             }
             if let rescan {
                 Button("Rescan", action: rescan)
@@ -231,7 +244,7 @@ struct PopoverRow<Caption: View>: View {
     }
 
     private var showsHoverControls: Bool {
-        (isHovered || action?.confirmation != nil) && (action != nil || rescan != nil)
+        (isHovered || action?.confirmation != nil) && (action != nil || rescan != nil || reveal != nil)
     }
 
     @ViewBuilder
@@ -258,6 +271,21 @@ struct PopoverRow<Caption: View>: View {
 
     private var hoverControls: some View {
         HStack(spacing: 6) {
+            if let reveal {
+                Button {
+                    FinderActions.reveal(reveal)
+                } label: {
+                    Image(systemName: "folder")
+                        .font(.system(size: 11, weight: .medium))
+                        .frame(width: 20, height: 20)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .help("Show in Finder: \(FinderActions.displayPath(reveal))")
+                .accessibilityLabel("Show \(title) in Finder")
+            }
+
             if let rescan {
                 Button(action: rescan) {
                     Image(systemName: "arrow.clockwise")
@@ -310,6 +338,7 @@ extension PopoverRow where Caption == EmptyView {
         flagTint: Color? = nil,
         action: RowAction? = nil,
         rescan: (() -> Void)? = nil,
+        reveal: URL? = nil,
         showsChevron: Bool = false,
         isReadOnly: Bool = false,
         isPlaceholder: Bool = false,
@@ -325,6 +354,7 @@ extension PopoverRow where Caption == EmptyView {
             flagTint: flagTint,
             action: action,
             rescan: rescan,
+            reveal: reveal,
             showsChevron: showsChevron,
             isReadOnly: isReadOnly,
             isPlaceholder: isPlaceholder,

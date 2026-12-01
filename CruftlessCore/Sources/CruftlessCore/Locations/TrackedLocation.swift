@@ -23,6 +23,12 @@ public enum ItemRemoval: Sendable, Hashable {
     case androidVirtualDevice
     /// One installed SDK package at a time, through Google's Android CLI.
     case androidSDKPackage
+    /// Rebuildable entries inside Android Studio's system directories, while Studio is closed.
+    case androidStudioCaches
+    /// Re-downloadable entries in Gradle User Home that no running Gradle process uses.
+    case gradleDownloads
+    /// Gradle and Flutter build output inside folders the user chose.
+    case projectBuildOutput
 }
 
 /// Where a tracked location's size comes from.

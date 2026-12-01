@@ -113,6 +113,41 @@ extension DeletionExecutor {
         }
     }
 
+    /// A planner-built plan of Studio cache entries only, each gated on Studio being closed.
+    private static func isAndroidStudioCachePlan(_ plan: DeletionPlan) -> Bool {
+        let locationID = LocationCatalog.androidStudioSystem.id
+        return plan.isPlannerAuthorized
+            && !plan.isEmpty
+            && plan.affectedLocationIds == [locationID]
+            && plan.items.allSatisfy { item in
+                item.validatedPath != nil && item.precondition == .androidStudioClosed && item.id.hasPrefix(locationID + "-")
+            }
+    }
+
+    /// A planner-built plan of Gradle download entries only, each gated on no Gradle process using it.
+    private static func isGradleDownloadPlan(_ plan: DeletionPlan) -> Bool {
+        let locationID = LocationCatalog.gradleDownloads.id
+        return plan.isPlannerAuthorized
+            && !plan.isEmpty
+            && plan.affectedLocationIds == [locationID]
+            && plan.items.allSatisfy { item in
+                guard case let .gradleIdle(entryPath, _) = item.precondition else { return false }
+                return item.validatedPath?.path == entryPath && item.id.hasPrefix(locationID + "-")
+            }
+    }
+
+    /// A planner-built plan of project build output only, each gated on still being build output.
+    private static func isProjectBuildOutputPlan(_ plan: DeletionPlan) -> Bool {
+        let locationID = LocationCatalog.projectBuildFolders.id
+        return plan.isPlannerAuthorized
+            && !plan.isEmpty
+            && plan.affectedLocationIds == [locationID]
+            && plan.items.allSatisfy { item in
+                guard let path = item.validatedPath?.path else { return false }
+                return item.precondition == .projectBuildOutput(path: path) && item.id.hasPrefix(locationID + "-")
+            }
+    }
+
     private func admissionScope(
         for plan: DeletionPlan
     ) -> (locationIDs: Set<String>, gradleAcknowledgement: GradleCacheRiskAcknowledgement?)? {
@@ -130,6 +165,15 @@ extension DeletionExecutor {
             : [LocationCatalog.gradleCaches.id]
         if plan.isPlannerAuthorized, plan.count == 1, let locationID = Self.androidManagerLocationID(plan.items[0]) {
             authorizedIDs.insert(locationID)
+        }
+        if Self.isAndroidStudioCachePlan(plan) {
+            authorizedIDs.insert(LocationCatalog.androidStudioSystem.id)
+        }
+        if Self.isGradleDownloadPlan(plan) {
+            authorizedIDs.insert(LocationCatalog.gradleDownloads.id)
+        }
+        if Self.isProjectBuildOutputPlan(plan) {
+            authorizedIDs.insert(LocationCatalog.projectBuildFolders.id)
         }
         let locationIDs = plan.affectedLocationIds.subtracting(authorizedIDs).union(
             policyGenerationAuthority.readOnlyLocationIDs(matching: plan.items)

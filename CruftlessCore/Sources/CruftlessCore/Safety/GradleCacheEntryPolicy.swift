@@ -51,7 +51,7 @@ public enum GradleCacheEntryPolicy {
         return !digits.isEmpty && digits.allSatisfy(isASCIIDigit) && digits.contains(where: { $0.value != 48 })
     }
 
-    private static func isGradleVersionDirectory(_ name: String) -> Bool {
+    static func isGradleVersionDirectory(_ name: String) -> Bool {
         let buildParts = name.split(separator: "+", omittingEmptySubsequences: false)
         guard buildParts.count <= 2,
               buildParts.count == 1 || isIdentifierList(String(buildParts[1]))

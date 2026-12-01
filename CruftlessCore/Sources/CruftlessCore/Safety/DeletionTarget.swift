@@ -6,6 +6,12 @@ public enum DeletionPrecondition: Sendable, Hashable {
     case simulatorShutdown(devicePlist: URL, deviceName: String)
     /// The Derived Data folder must still record this workspace, and it must still be missing.
     case derivedDataProjectMissing(folder: URL, workspacePath: String, name: String)
+    /// No Android Studio process may be running.
+    case androidStudioClosed
+    /// No Gradle daemon of `version`, and no process running from or naming `entryPath`, may be running.
+    case gradleIdle(entryPath: String, version: String?)
+    /// The folder at `path` must still be build output of a Gradle or Flutter project.
+    case projectBuildOutput(path: String)
 }
 
 /// Represents a distinct target to be deleted or mutated.

@@ -25,9 +25,11 @@ struct DetailSummary: Equatable {
     }
 }
 
-/// The tinted band under every Detail header: the tier word and the first sentence of the location's consequence.
+/// The tinted band under every Detail header: the tier word, the first sentence of the location's consequence,
+/// and the folders the location measured.
 struct LocationTierStrip: View {
     let location: TrackedLocation
+    var paths: [LocationPath] = []
 
     var body: some View {
         let tierWord = Text(DesignTokens.tierWord(for: location.tier, locationId: location.id))
@@ -35,15 +37,21 @@ struct LocationTierStrip: View {
         let separator = Text(verbatim: "·").foregroundStyle(.tertiary)
         let consequence = Text(location.consequenceLead).foregroundStyle(.secondary)
 
-        Text("\(tierWord) \(separator) \(consequence)")
-            .font(.system(size: 11))
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, PopoverMetrics.bandInset)
-            .padding(.vertical, 7)
-            .background(Color.primary.opacity(0.035))
-            .accessibilityIdentifier("detail.tier-strip.\(location.id)")
+        VStack(alignment: .leading, spacing: 5) {
+            Text("\(tierWord) \(separator) \(consequence)")
+                .font(.system(size: 11))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("detail.tier-strip.\(location.id)")
+
+            ForEach(paths) { path in
+                LocationPathLine(path: path)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, PopoverMetrics.bandInset)
+        .padding(.vertical, 7)
+        .background(Color.primary.opacity(0.035))
     }
 }
 

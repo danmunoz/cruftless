@@ -33,7 +33,14 @@ public enum DesignTokens {
             "Risk review required"
         case LocationCatalog.androidAVDs.id:
             "Device data"
-        case LocationCatalog.androidStudioSystem.id, LocationCatalog.androidSDK.id:
+        case LocationCatalog.androidStudioSystem.id:
+            "Partly rebuildable"
+        case LocationCatalog.gradleDownloads.id:
+            "Downloads again"
+        case LocationCatalog.projectBuildFolders.id:
+            "Rebuilds"
+        case LocationCatalog.androidSDK.id, LocationCatalog.mavenRepository.id, LocationCatalog.flutterPubCache.id,
+             LocationCatalog.kotlinNative.id:
             "Read only"
         default:
             nil
