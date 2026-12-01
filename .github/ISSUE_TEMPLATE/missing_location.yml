@@ -1,0 +1,36 @@
+name: Missing development folder
+description: A folder that tools fill with data Cruftless does not track yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every new location ships with a path guard and tests, so the more precise
+        the details, the faster it can be added.
+  - type: input
+    id: path
+    attributes:
+      label: Path
+      placeholder: "~/Library/Caches/..."
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Tool that writes it
+      placeholder: "Xcode 26, Android Studio, Gradle, Flutter, ..."
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Typical size on your Mac
+    validations:
+      required: false
+  - type: textarea
+    id: safety
+    attributes:
+      label: What happens when it is deleted
+      description: Does the tool rebuild it, re-download it, or lose something that cannot be recovered? Include any documentation you know of.
+    validations:
+      required: true
