@@ -62,8 +62,11 @@ access to any protected folders your setup uses, and runs the first scan.
 | Build products & logs | Delete build output, logs, and caches; device logs do not regenerate. |
 | Xcode installs | Inspect and reveal in Finder; Cruftless does not delete Xcode. |
 | Simulator dyld cache | Inspect only; Cruftless gives you a `sudo` command for this root-owned data. |
-| Android Studio system files | Inspect recognized cache locations; cleanup is not available. |
+| Android Studio caches | Clear temporary files, indexes and caches while Studio is closed; Local History and settings stay. |
 | Gradle caches | Remove one eligible entry at a time, after a risk acknowledgement and review. |
+| Gradle downloads | Clear provisioned JDKs, wrapper distributions and daemon logs that no running Gradle process uses. |
+| Project build folders | Clear `build`, `.gradle`, `.kotlin` and `.dart_tool` of Gradle and Flutter projects in folders you add in Settings. |
+| Maven, Flutter, Kotlin/Native | Inspect and reveal in Finder; Cruftless does not delete them. |
 | Android SDK | Remove one installed package at a time through Google's `android` command-line tool. |
 | Android Virtual Devices | Delete one stopped device at a time through Google's `android` command-line tool. |
 
@@ -98,7 +101,17 @@ part of what you asked for.
 
 ### Android
 
-- Android Studio system files are inventory only.
+- Android Studio caches: only `tmp`, `index` and `caches` in Studio's default
+  system folder can be cleared, and only while Android Studio is closed. Local
+  History, plugins and settings are never deleted.
+- Gradle downloads: a JDK, wrapper distribution or daemon log folder is refused
+  while a running Gradle daemon or Java process uses it.
+- Project build folders: Cruftless searches only the folders you add in
+  **Settings › General**, never inside `.git`, and asks before reading
+  Documents, Desktop or other protected folders.
+- The Maven local repository, Flutter's package cache and Kotlin/Native
+  downloads are inventory only. The Maven repository can hold artifacts you
+  published locally, which cannot be downloaded again.
 - An Android SDK package can be removed one at a time through Google's
   `android` command-line tool (1.1.16919734 or later) and the normal review
   step. A system image that a virtual device uses, or a package something is

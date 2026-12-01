@@ -179,7 +179,7 @@ public struct DetailView: View {
         }
     }
 
-    /// Studio caches and Gradle downloads: read-only locations with a narrow per-entry route.
+    /// Studio caches, Gradle downloads and project build output: read-only locations with a narrow per-entry route.
     private var entryRoute: AndroidEntryRoute? {
         AndroidEntryRoute(location: location, protectedPaths: model.settings.protectedPathPolicy)
     }

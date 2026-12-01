@@ -55,7 +55,7 @@ public struct GeneralSettingsPane: View {
                     "Android includes shared Gradle caches that other projects may use. "
                         + "Android Studio caches clear only while Studio is closed. "
                         + "Deleting devices or SDK packages needs the Android tools. "
-                        + "Gradle cleanup asks for an extra risk review."
+                        + "Clearing Gradle caches asks for an extra risk review."
                 )
             }
 

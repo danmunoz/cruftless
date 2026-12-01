@@ -70,7 +70,7 @@ struct PlatformInventorySection: View {
                 .padding(.bottom, platform == .android ? 0 : 2)
 
             if platform == .android {
-                Text("Read-only except Gradle caches and devices")
+                Text("Maven, Flutter and Kotlin/Native are read-only")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -134,9 +134,11 @@ struct PlatformInventorySection: View {
     }
 
     private static let androidNotice =
-        "Android Studio data remains read-only. "
+        "Android Studio caches clear while Studio is closed; Local History and settings stay. "
             + "Eligible Gradle cache folders can be cleared after a one-time risk review. "
-            + "Stopped virtual devices and unused SDK packages can be removed one at a time after review."
+            + "Gradle downloads and project build folders can be cleared when nothing is using them. "
+            + "Stopped virtual devices and unused SDK packages can be removed one at a time after review. "
+            + "Maven, Flutter and Kotlin/Native are read-only."
 
     private func row(for entry: InventoryEntry) -> some View {
         CategoryRowView(
