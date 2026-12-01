@@ -83,12 +83,12 @@ struct GradleDownloadsTests {
         )
         #expect(plan.count == 2)
         #expect(plan.isPlannerAuthorized)
-        #expect(plan.items.map(\.name) == ["Gradle 9.7.1", "Gradle 8.14.3"])
+        #expect(plan.items.map(\.name) == ["Gradle 9.7.1 distribution", "Gradle 8.14.3 daemon logs"])
         #expect(plan.items.first?.precondition
             == .gradleIdle(entryPath: ProtectedPaths.normalize(distribution.url), version: "9.7.1"))
 
         let running = GradleProcessSnapshot(daemonVersions: ["9.7.1"], executablePaths: [], javaArguments: [])
-        #expect(throws: DeletionPlanningError.gradleInUse(name: "Gradle 9.7.1")) {
+        #expect(throws: DeletionPlanningError.gradleInUse(name: "Gradle 9.7.1 distribution")) {
             try DeletionPlanner.gradleDownloads(
                 [distribution], in: LocationCatalog.gradleDownloads, context: context, roots: fixture.roots, processes: running
             )

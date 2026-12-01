@@ -24,7 +24,7 @@ extension DeletionPlanner {
             guard GradleDownloads.isEligible(child, roots: roots),
                   let kind = GradleDownloads.kind(of: child.url, roots: roots)
             else { throw DeletionPlanningError.unrecognizedGradleDownload(name: child.name) }
-            let name = GradleDownloads.title(for: child.name, kind: kind)
+            let name = reviewName(for: child.name, kind: kind)
             let validated: ValidatedPath
             do {
                 validated = try pathGuard.validateGradleDownloadEntry(child.url, roots: roots)
@@ -57,6 +57,16 @@ extension DeletionPlanner {
             affectedLocationIds: [location.id],
             policyGeneration: context.policyGeneration
         )
+    }
+
+    /// Distinct in Review, where a version's distribution and its daemon logs would otherwise share a name.
+    private static func reviewName(for name: String, kind: GradleDownloadKind) -> String {
+        let title = GradleDownloads.title(for: name, kind: kind)
+        switch kind {
+        case .jdk, .jdkArchive: return title
+        case .distribution: return "\(title) distribution"
+        case .daemonLogs: return "\(title) daemon logs"
+        }
     }
 
     private static func consequence(for kind: GradleDownloadKind) -> String {
