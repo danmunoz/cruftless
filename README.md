@@ -223,6 +223,10 @@ prove that paths outside its allowed root are rejected. Filesystem work belongs
 in `CruftlessCore`, and bug fixes should include a regression test whenever
 practical.
 
+If Cruftless deleted something it should not have, or you found a way around
+its path guard, please report it privately as described in
+[SECURITY.md](SECURITY.md).
+
 ## Contact
 
 Hi, I’m [Daniel](https://www.danmunoz.com), the indie developer behind
