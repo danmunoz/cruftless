@@ -1,5 +1,42 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Rows and the header total show the space clearing each location would
+  free, counting blocks shared between APFS clones once, and rows sort by it.
+  A folder full of clones of files elsewhere still shows, and can still be
+  cleared, even when clearing it frees little.
+- The header total reads "about": clone sharing makes it approximate, and the
+  info note says why.
+- Result leads with the change in free space it measured, or says the figure
+  is an estimate when a target lives on another volume.
+- Items in Detail, Select Items, Review and Result show what deleting each one
+  alone frees. Detail lists space clones share between its items once, as
+  "Shared between items", so the items add up to the row, and notes the
+  allocated size of an item that holds over 1 GB more than it frees.
+- A selection's total in Select Items and Review counts clones shared among
+  the selected items once, so twelve test simulators cloned from one another
+  show what deleting them together frees, not what each frees alone. It reads
+  "about" only when it is still an estimate: before this session's scan of the
+  location, or where a location shares too many clones between items to count.
+  Review of one item, or of a whole-location clear that leaves nothing behind,
+  drops "about" too.
+- Detail lists space clones share between items separately from space no
+  listed item holds, such as loose files, as "Not in any item".
+- The Gradle caches opt-in total counts what each cache entry frees on its own.
+
+### Fixed
+
+- Deleting retained Xcode test simulators waits once for their space instead
+  of once per simulator, so clearing a dozen clones no longer takes most of an
+  hour, and the list no longer shows them at many times the space they free.
+- A folder deleted between two simulators in one plan no longer counts toward
+  the simulators' space arriving, so the wait no longer ends early.
+- Deleting several cloned test simulators waits for the space they free
+  together, not only for what each frees alone.
+
 ## [1.6.0]
 
 ### Added

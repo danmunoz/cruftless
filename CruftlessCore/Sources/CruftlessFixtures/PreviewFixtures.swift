@@ -121,8 +121,7 @@
         public static let populatedInventory = Inventory(
             entries: sampleEntries,
             capacity: sampleCapacity,
-            scannedAt: Date(),
-            sizesAreUpperBound: true
+            scannedAt: Date()
         )
 
         /// A scan part way through: the first three sample rows measured, every other catalog location still pending.
@@ -151,8 +150,7 @@
         public static let emptyInventory = Inventory(
             entries: [],
             capacity: sampleCapacity,
-            scannedAt: Date(),
-            sizesAreUpperBound: true
+            scannedAt: Date()
         )
 
         public static let sampleChildren: [ChildEntry] = [

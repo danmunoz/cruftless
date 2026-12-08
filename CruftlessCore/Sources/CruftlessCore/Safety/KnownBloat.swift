@@ -8,12 +8,15 @@ public struct BloatSubPath: Sendable, Hashable, Identifiable {
     public let relativePath: String
     public let title: String
     public let allocatedBytes: Int64
+    /// What clearing this sub-path alone frees.
+    public let freeableBytes: Int64
     public let url: URL
 
-    public init(relativePath: String, title: String, allocatedBytes: Int64, url: URL) {
+    public init(relativePath: String, title: String, allocatedBytes: Int64, url: URL, freeableBytes: Int64? = nil) {
         self.relativePath = relativePath
         self.title = title
         self.allocatedBytes = allocatedBytes
+        self.freeableBytes = ItemSize(allocatedBytes: allocatedBytes, freeableBytes: freeableBytes).freeableBytes
         self.url = url
     }
 }
@@ -42,7 +45,8 @@ public enum KnownBloat: Sendable {
                         relativePath: candidate.relative,
                         title: candidate.title,
                         allocatedBytes: sizeResult.allocatedBytes,
-                        url: targetURL
+                        url: targetURL,
+                        freeableBytes: sizeResult.exclusiveBytes
                     )
                 )
             }
@@ -72,19 +76,20 @@ public enum KnownBloat: Sendable {
             throw DeletionPlanningError.missingOnDisk(name: device.name)
         }
 
-        let targets = try deletionTargets(for: device, protectedPaths: protectedPaths, dataDirectory: dataDir)
+        let planned = try deletionTargets(for: device, protectedPaths: protectedPaths, dataDirectory: dataDir)
 
         // Nothing to clear is a refusal, not a "Clear Zero KB" plan.
-        guard !targets.isEmpty else {
+        guard !planned.targets.isEmpty else {
             throw DeletionPlanningError.nothingToPlan(title: device.name)
         }
 
-        let totalSize = targets.reduce(0) { $0 + $1.reclaimableBytes }
+        let totalSize = planned.targets.reduce(0) { $0 + (planned.freeable[$1.id] ?? $1.reclaimableBytes) }
         return DeletionPlan.plannedBatch(
-            targets,
+            planned.targets,
             confirmLabel: "Clear \(ByteFormatter.format(totalSize))",
             affectedLocationIds: [LocationCatalog.simulatorDevices.id],
-            policyGeneration: policyGeneration
+            policyGeneration: policyGeneration,
+            freeableBytesByTargetID: planned.freeable
         )
     }
 
@@ -92,10 +97,11 @@ public enum KnownBloat: Sendable {
         for device: SimDevice,
         protectedPaths: ProtectedPaths,
         dataDirectory: URL
-    ) throws -> [DeletionTarget] {
+    ) throws -> (targets: [DeletionTarget], freeable: [String: Int64]) {
         let guardInstance = PathGuard(roots: [dataDirectory], protectedPaths: protectedPaths)
         let inodeSet = InodeSet()
         var targets: [DeletionTarget] = []
+        var freeable: [String: Int64] = [:]
         for candidate in candidatePaths {
             let targetURL = dataDirectory.appendingPathComponent(candidate.relative)
             guard FileManager.default.fileExists(atPath: ProtectedPaths.normalize(targetURL)) else { continue }
@@ -109,21 +115,23 @@ public enum KnownBloat: Sendable {
             guard let fingerprint = Fingerprint.capture(at: targetURL) else {
                 throw DeletionPlanningError.missingOnDisk(name: name)
             }
-            let size = DirectoryWalker.walk(url: targetURL, inodeSet: inodeSet).allocatedBytes
+            let size = DirectoryWalker.walk(url: targetURL, inodeSet: inodeSet)
+            let id = "bloat-\(device.udid)-\(candidate.relative)"
+            freeable[id] = size.exclusiveBytes
             targets.append(.path(
-                id: "bloat-\(device.udid)-\(candidate.relative)",
+                id: id,
                 name: name,
                 validatedPath: validatedPath,
                 fingerprint: fingerprint,
                 tier: .regen,
                 consequence: "Removes cached simulator system data. The simulator regenerates it when needed.",
-                reclaimableBytes: size,
+                reclaimableBytes: size.allocatedBytes,
                 precondition: .simulatorShutdown(
                     devicePlist: device.deviceDirectory.appendingPathComponent("device.plist"),
                     deviceName: device.name
                 )
             ))
         }
-        return targets
+        return (targets, freeable)
     }
 }

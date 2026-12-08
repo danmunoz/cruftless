@@ -63,6 +63,20 @@ struct SimulatorBatchPlanningTests {
         #expect(plan.items.contains { if case let .simulatorErase(_, _, booted, _, _) = $0 { booted } else { false } })
     }
 
+    @Test("Each device in a batch carries what deleting it alone frees")
+    func devicesCarryFreeable() throws {
+        let first = device("A93FB899-77F0-41C3-9A0C-45D22BFA0A93", unavailable: true, generation: generation)
+        let second = device("B93FB899-77F0-41C3-9A0C-45D22BFA0A93", generation: generation)
+        let plan = try DeletionPlanner.simulatorDevices([
+            (first, ItemSize(allocatedBytes: 23_000, freeableBytes: 2_000)),
+            (second, ItemSize(allocatedBytes: 5_000, freeableBytes: 5_000))
+        ], context: context)
+
+        #expect(plan.totalReclaimableBytes == 28_000)
+        #expect(plan.items.map { plan.expectedFreedBytes(for: $0) }.sorted() == [2_000, 5_000])
+        #expect(plan.expectedFreedBytes == 7_000)
+    }
+
     @Test("Booted healthy device keeps shutdown instruction in batch confirmation")
     func bootedDevice() throws {
         let plan = try DeletionPlanner.simulatorDevices([

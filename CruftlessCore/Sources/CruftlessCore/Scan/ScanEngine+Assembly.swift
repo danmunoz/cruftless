@@ -21,7 +21,6 @@ extension ScanEngine {
             entries: assembledEntries,
             capacity: capacity,
             scannedAt: Date(),
-            sizesAreUpperBound: true,
             optInReclaimableBytes: optInReclaimableBytes
         )
     }

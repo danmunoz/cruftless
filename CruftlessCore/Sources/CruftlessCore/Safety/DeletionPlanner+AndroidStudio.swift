@@ -46,12 +46,14 @@ extension DeletionPlanner {
             ))
         }
 
-        let total = targets.reduce(0) { $0 + $1.reclaimableBytes }
+        let freeable = freeableBytesByID(children)
+        let total = targets.reduce(0) { $0 + (freeable[$1.id] ?? $1.reclaimableBytes) }
         return DeletionPlan.plannedBatch(
             targets,
             confirmLabel: "Clear \(ByteFormatter.format(total))",
             affectedLocationIds: [location.id],
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            freeableBytesByTargetID: freeable
         )
     }
 

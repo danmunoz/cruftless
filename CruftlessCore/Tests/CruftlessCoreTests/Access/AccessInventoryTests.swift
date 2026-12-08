@@ -60,8 +60,7 @@ struct AccessInventoryTests {
                 )
             ],
             capacity: Self.capacity,
-            scannedAt: Date(timeIntervalSince1970: 0),
-            sizesAreUpperBound: true
+            scannedAt: Date(timeIntervalSince1970: 0)
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

@@ -1,8 +1,5 @@
 import AppKit
 import CruftlessCore
-#if DEBUG
-    import CruftlessFixtures
-#endif
 import SwiftUI
 
 public struct DetailView: View {
@@ -12,17 +9,24 @@ public struct DetailView: View {
 
     /// What this screen was pushed with, held for as long as the slide lasts.
     @State private var pinned: DrillDownContent?
+    @State private var pinnedSharing: CloneSharing?
 
     public init(location: TrackedLocation, model: AppModel, backTitle: String = "Overview") {
         self.location = location
         self.model = model
         self.backTitle = backTitle
         _pinned = State(initialValue: model.drillDowns[location.id])
+        _pinnedSharing = State(initialValue: model.cloneSharing[location.id])
     }
 
     /// Pinned while navigating, live once the push has settled.
     private var contents: DrillDownContent? {
         model.isNavigating ? pinned : model.drillDowns[location.id]
+    }
+
+    /// The clone table that came with `contents`, pinned the same way.
+    private var sharing: CloneSharing? {
+        model.isNavigating ? pinnedSharing : model.cloneSharing[location.id]
     }
 
     private var children: [ChildEntry] {
@@ -34,8 +38,12 @@ public struct DetailView: View {
         model.inventory?.entries.first { $0.id == location.id }?.accessNeed?.blocked ?? []
     }
 
-    private var total: Int64 {
-        children.reduce(0) { $0 + $1.reclaimableBytes }
+    /// The row's freeable size, split into the items, what they share and what none of them holds.
+    private var sizeBreakdown: DetailSizeBreakdown {
+        let entry = model.inventory?.entries.first { $0.id == location.id }
+        let rowBytes = entry.flatMap { $0.isUnavailable || model.isRestored($0) ? nil : $0.freeableBytes }
+        let listed = sharing?.freeableBytes(of: CloneSharing.items(children.map { ($0.url, $0.freeableBytes) }))
+        return DetailSizeBreakdown(items: children.map(\.size), locationFreeableBytes: rowBytes, listedFreeable: listed)
     }
 
     private var batchableChildren: [ChildEntry] {
@@ -48,7 +56,7 @@ public struct DetailView: View {
 
     private var detailSummary: DetailSummary? {
         guard let contents, !contents.isUnavailable else { return nil }
-        return DetailSummary(bytes: total, count: children.count, unit: .item)
+        return DetailSummary(bytes: sizeBreakdown.totalBytes, count: children.count, unit: .item)
     }
 
     private var offersClearAll: Bool {
@@ -121,6 +129,8 @@ public struct DetailView: View {
             ForEach(children) { child in
                 childRow(child)
             }
+
+            DetailRemainderRows(breakdown: sizeBreakdown)
 
             ForEach(blockedRoots, id: \.path) { blocked in
                 BlockedAccessRow(blocked: blocked)
@@ -207,31 +217,27 @@ public struct DetailView: View {
             icon: nil,
             title: route?.title(for: child) ?? displayName(for: child),
             titleTag: isDerivedData && child.isOrphanedProject ? .orphaned : nil,
-            sizeBytes: child.reclaimableBytes,
+            sizeBytes: child.freeableBytes,
             flagTint: child.isFlagged ? DesignTokens.tierColor(for: child.tier) : nil,
             action: isRouteEntry
                 ? RowAction("Clear") { planEntries([child]) }
                 : rowAction(for: child, gradleCacheRoots: cacheRoots),
             reveal: location.tier == .reveal ? nil : child.url,
             isReadOnly: location.mutationPolicy == .readOnly && !isRiskEligibleGradleEntry && !isAndroidDevice(child)
-                && !isAndroidSDKPackage(child) && !isRouteEntry
+                && !isAndroidSDKPackage(child) && !isRouteEntry,
+            allowsTallCaption: AllocatedSizeCaption.text(for: child.size) != nil
         ) {
-            if isDerivedData {
-                DerivedDataWorkspaceCaption(workspace: child.workspace)
-            } else if let caption = route?.caption(for: child, isEligible: isRouteEntry) {
-                Text(caption)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                if isDerivedData {
+                    DerivedDataWorkspaceCaption(workspace: child.workspace)
+                } else if let caption = route?.caption(for: child, isEligible: isRouteEntry) {
+                    Text(caption)
+                        .foregroundStyle(.secondary)
+                }
+                AllocatedSizeCaptionText(size: child.size)
             }
         }
         .help(location.platform == .android ? child.url.path(percentEncoded: false) : child.name)
-    }
-
-    private func isAndroidDevice(_ child: ChildEntry) -> Bool {
-        location.id == LocationCatalog.androidAVDs.id && child.id != "androidAVDs-unclassified"
-    }
-
-    private func isAndroidSDKPackage(_ child: ChildEntry) -> Bool {
-        location.id == LocationCatalog.androidSDK.id && child.id != "androidSDK-unclassified"
     }
 
     private func rowAction(for child: ChildEntry, gradleCacheRoots: [URL]) -> RowAction? {
@@ -285,7 +291,20 @@ public struct DetailView: View {
         }
     }
 
-    private func displayName(for child: ChildEntry) -> String {
+}
+
+// MARK: - Row identity
+
+private extension DetailView {
+    func isAndroidDevice(_ child: ChildEntry) -> Bool {
+        location.id == LocationCatalog.androidAVDs.id && child.id != "androidAVDs-unclassified"
+    }
+
+    func isAndroidSDKPackage(_ child: ChildEntry) -> Bool {
+        location.id == LocationCatalog.androidSDK.id && child.id != "androidSDK-unclassified"
+    }
+
+    func displayName(for child: ChildEntry) -> String {
         switch location.id {
         case LocationCatalog.deviceSupport.id:
             Naming.deviceSupportFolder(child.name)
@@ -296,161 +315,3 @@ public struct DetailView: View {
         }
     }
 }
-
-#if DEBUG
-    private extension ChildEntry {
-        static let flaggedArchive = ChildEntry(
-            id: "archive-1",
-            name: "SuperApp 1.4 (12).xcarchive",
-            url: URL(fileURLWithPath: "/Archives/SuperApp 1.4 (12).xcarchive"),
-            reclaimableBytes: 1_100_000_000,
-            staleness: StalenessInfo(lastUsedDate: Calendar.current.date(byAdding: .day, value: -200, to: Date())),
-            tier: .irreversible,
-            consequence: LocationCatalog.archives.consequence
-        )
-    }
-
-    #Preview("Detail: Derived Data (populated)") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.sampleChildren),
-                for: LocationCatalog.derivedData.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Derived Data (orphaned projects)") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.derivedDataChildren),
-                for: LocationCatalog.derivedData.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Derived Data (no orphans)") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.derivedDataChildren.filter { !$0.isOrphanedProject }),
-                for: LocationCatalog.derivedData.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: single item") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDown(
-                .children(Array(PreviewFixtures.sampleChildren.prefix(1))),
-                for: LocationCatalog.derivedData.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Archives (flagged, batchable excluded)") {
-        DetailView(
-            location: LocationCatalog.archives,
-            model: .previewDrillDown(
-                .children([.flaggedArchive]),
-                for: LocationCatalog.archives.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Xcode installs with a copy not measured") {
-        DetailView(
-            location: LocationCatalog.xcodeInstalls,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.xcodeInstallChildren),
-                for: LocationCatalog.xcodeInstalls.id,
-                entries: PreviewFixtures.accessNeedEntries
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Android Studio caches") {
-        DetailView(
-            location: LocationCatalog.androidStudioSystem,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.androidStudioChildren),
-                for: LocationCatalog.androidStudioSystem.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Android Studio caches, Studio open") {
-        let model = AppModel.previewDrillDown(
-            .children(PreviewFixtures.androidStudioChildren),
-            for: LocationCatalog.androidStudioSystem.id
-        )
-        model.runningApps = .previewAndroid
-        return DetailView(location: LocationCatalog.androidStudioSystem, model: model)
-            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Gradle downloads, daemon running") {
-        let model = AppModel.previewDrillDown(
-            .children(PreviewFixtures.gradleDownloadChildren),
-            for: LocationCatalog.gradleDownloads.id
-        )
-        model.runningApps = .previewAndroid
-        return DetailView(location: LocationCatalog.gradleDownloads, model: model)
-            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: project build folders") {
-        DetailView(
-            location: LocationCatalog.projectBuildFolders,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.projectBuildChildren),
-                for: LocationCatalog.projectBuildFolders.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: Gradle downloads") {
-        DetailView(
-            location: LocationCatalog.gradleDownloads,
-            model: .previewDrillDown(
-                .children(PreviewFixtures.gradleDownloadChildren),
-                for: LocationCatalog.gradleDownloads.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: empty") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDown(.children([]), for: LocationCatalog.derivedData.id)
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: still reading") {
-        DetailView(location: LocationCatalog.derivedData, model: .previewPopulated())
-            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-
-    #Preview("Detail: unreadable") {
-        DetailView(
-            location: LocationCatalog.derivedData,
-            model: .previewDrillDownFailure(
-                "Permission denied reading ~/Library/Developer/Xcode/DerivedData",
-                for: LocationCatalog.derivedData.id
-            )
-        )
-        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
-    }
-#endif

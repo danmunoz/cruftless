@@ -3,18 +3,28 @@ import Foundation
 /// A scan's rows in a form that survives a relaunch.
 public struct InventorySnapshot: Codable, Sendable, Equatable {
     /// Bumped whenever the saved snapshot shape changes.
-    public static let schemaVersion = 5
+    public static let schemaVersion = 6
 
     /// What the row measured.
     public enum Kind: Codable, Sendable, Equatable {
-        case sized(bytes: Int64, eligibleCleanupBytes: Int64? = nil, accessNeed: LocationAccessNeed? = nil)
+        case sized(
+            bytes: Int64,
+            eligibleCleanupBytes: Int64? = nil,
+            accessNeed: LocationAccessNeed? = nil,
+            freeableBytes: Int64? = nil
+        )
         case unavailable(reason: String)
         case needsAccess(LocationAccessNeed)
 
         init(_ entry: InventoryEntry) {
             switch entry {
-            case let .sized(_, bytes, _, _, _, need):
-                self = .sized(bytes: bytes, eligibleCleanupBytes: entry.eligibleCleanupBytes, accessNeed: need)
+            case let .sized(_, bytes, _, _, _, need, _):
+                self = .sized(
+                    bytes: bytes,
+                    eligibleCleanupBytes: entry.eligibleCleanupBytes,
+                    accessNeed: need,
+                    freeableBytes: entry.freeableBytes
+                )
             case let .unavailable(_, reason):
                 self = .unavailable(reason: reason)
             case let .needsAccess(_, need):
@@ -26,6 +36,8 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
     public struct RootRow: Codable, Sendable, Equatable {
         public let path: String
         public let allocatedBytes: Int64
+        /// Absent before schema 6, which read every row as allocated.
+        public let freeableBytes: Int64?
         public let source: String?
         public let volumeIdentifier: String?
         public let layout: String?
@@ -33,12 +45,14 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
         public init(
             path: String,
             allocatedBytes: Int64,
+            freeableBytes: Int64? = nil,
             source: String? = nil,
             volumeIdentifier: String? = nil,
             layout: String? = nil
         ) {
             self.path = path
             self.allocatedBytes = allocatedBytes
+            self.freeableBytes = freeableBytes
             self.source = source
             self.volumeIdentifier = volumeIdentifier
             self.layout = layout
@@ -54,7 +68,6 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
 
     public let version: Int
     public let scannedAt: Date
-    public let sizesAreUpperBound: Bool
     /// Aggregate eligible Gradle bytes only; drill-down listings are never persisted.
     public let optInReclaimableBytes: Int64?
     public let rows: [Row]
@@ -62,7 +75,6 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
     public init(_ inventory: Inventory) {
         version = Self.schemaVersion
         scannedAt = inventory.scannedAt
-        sizesAreUpperBound = inventory.sizesAreUpperBound
         optInReclaimableBytes = inventory.optInReclaimableBytes
         rows = inventory.entries.map { entry in
             Row(
@@ -73,6 +85,7 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
                     RootRow(
                         path: $0.url.path(percentEncoded: false),
                         allocatedBytes: $0.allocatedBytes,
+                        freeableBytes: $0.freeableBytes,
                         source: $0.source,
                         volumeIdentifier: $0.volumeIdentifier,
                         layout: $0.layout
@@ -93,7 +106,9 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
         let entries = rows.compactMap { row -> InventoryEntry? in
             guard let location = locationsById[row.locationId] else { return nil }
             switch row.kind {
-            case let .sized(bytes, eligibleBytes, accessNeed):
+            case let .sized(bytes, eligibleBytes, accessNeed, freeableBytes):
+                // Rows saved before schema 6 measured allocated space only, so they restore without a freeable figure.
+                let knowsFreeable = version >= 6
                 return .sized(
                     location: location,
                     reclaimableBytes: bytes,
@@ -102,13 +117,15 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
                         RootSize(
                             url: URL(fileURLWithPath: $0.path),
                             allocatedBytes: $0.allocatedBytes,
+                            freeableBytes: knowsFreeable ? $0.freeableBytes : nil,
                             source: $0.source,
                             volumeIdentifier: $0.volumeIdentifier,
                             layout: $0.layout
                         )
                     },
                     eligibleCleanupBytes: version >= 4 ? eligibleBytes : nil,
-                    accessNeed: accessNeed
+                    accessNeed: accessNeed,
+                    freeableBytes: knowsFreeable ? freeableBytes : nil
                 )
             case let .unavailable(reason):
                 return .unavailable(location: location, reason: reason)
@@ -125,7 +142,6 @@ public struct InventorySnapshot: Codable, Sendable, Equatable {
             entries: entries,
             capacity: capacity,
             scannedAt: scannedAt,
-            sizesAreUpperBound: sizesAreUpperBound,
             optInReclaimableBytes: includesGradleCaches ? optInReclaimableBytes ?? 0 : 0
         )
     }

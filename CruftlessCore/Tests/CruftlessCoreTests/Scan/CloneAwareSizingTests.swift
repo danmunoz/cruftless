@@ -84,7 +84,7 @@ struct CloneAwareSizingTests {
         #expect(result.exclusiveBytes == 0)
     }
 
-    @Test("A clone family split across two rows is exclusive to neither row but to their parent")
+    @Test("A clone family split across two rows is exclusive to neither row; Detail lists it once as shared")
     func cloneFamilySplitAcrossChildren() throws {
         let base = try makeBase()
         defer { TestFileSystem.removeDirectoryRecursively(at: base) }
@@ -103,6 +103,12 @@ struct CloneAwareSizingTests {
         #expect(breakdown.total.exclusiveBytes == single)
         #expect(breakdown.sizes[ProtectedPaths.normalize(first)]?.exclusiveBytes == 0)
         #expect(breakdown.sizes[ProtectedPaths.normalize(second)]?.exclusiveBytes == 0)
+
+        // Rows sum to the parent once the shared family is listed beside them.
+        let rows = [first, second].compactMap { breakdown.sizes[ProtectedPaths.normalize($0)].map(ItemSize.init) }
+        let detail = DetailSizeBreakdown(items: rows, locationFreeableBytes: breakdown.total.exclusiveBytes)
+        #expect(detail.itemsBytes + detail.sharedOrUnlistedBytes == breakdown.total.exclusiveBytes)
+        #expect(detail.sharedOrUnlistedBytes == single)
     }
 
     @Test("A file without clones is exclusive in full")

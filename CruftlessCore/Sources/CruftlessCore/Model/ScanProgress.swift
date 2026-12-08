@@ -75,10 +75,11 @@ public struct ScanProgress: Sendable, Equatable {
         planned.count - pending.count
     }
 
+    /// Freeable bytes of the cleanup targets measured so far.
     public var reclaimableBytes: Int64 {
         landed.reduce(0) { total, entry in
             entry.location.mutationPolicy != .readOnly && entry.location.tier.isDeletable
-                ? total + entry.eligibleCleanupBytes
+                ? total + entry.eligibleFreeableBytes
                 : total
         }
     }

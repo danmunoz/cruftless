@@ -61,6 +61,8 @@ final class CleanupSelectionSession {
     var reviewFreeSpaceBytes: Int64?
     var result: DeletionResult?
     var freeSpaceDelta: FreeSpaceDelta?
+    /// Clone families split between this listing's items, from the walk that produced the rows.
+    var cloneSharing: CloneSharing?
 
     @ObservationIgnored var executionTask: Task<Void, Never>?
 
@@ -70,7 +72,7 @@ final class CleanupSelectionSession {
     }
 
     var resolution: CleanupSelectionResolution {
-        selection.resolution(in: rows.map(\.selectionItem))
+        selection.resolution(in: rows.map(\.selectionItem), sharing: cloneSharing)
     }
 
     var canReview: Bool {
@@ -87,10 +89,17 @@ final class CleanupSelectionSession {
         return matches
     }
 
-    func update(contents: DrillDownContent, isScanned: Bool, failure: String?, protectedPaths: ProtectedPaths) {
+    func update(
+        contents: DrillDownContent,
+        cloneSharing: CloneSharing?,
+        isScanned: Bool,
+        failure: String?,
+        protectedPaths: ProtectedPaths
+    ) {
         let previousRows = rows
         let previousNotes = notes
         rows = Self.rows(for: location, contents: contents, protectedPaths: protectedPaths)
+        self.cloneSharing = cloneSharing
         let grouped = Dictionary(grouping: rows) { $0.selectionItem.groupID ?? location.id }
         groups = grouped.keys.sorted { lhs, rhs in
             let leftTitle = grouped[lhs]?.first?.groupTitle ?? location.title
@@ -193,9 +202,11 @@ extension CleanupSelectionSession {
                 selectionItem: CleanupSelectionItem(
                     id: child.id,
                     reclaimableBytes: child.reclaimableBytes,
+                    freeableBytes: child.freeableBytes,
                     groupID: location.id,
                     isSelectable: selectable,
-                    disabledReason: selectable ? nil : reason
+                    disabledReason: selectable ? nil : reason,
+                    sharingKey: CloneSharing.key(for: child.url)
                 ),
                 title: displayName(child, location: location),
                 subtitle: subtitle,
@@ -229,7 +240,7 @@ extension CleanupSelectionSession {
     }
 
     private static func deviceRows(
-        _ listing: (devices: [SimDevice], sizes: [String: Int64]),
+        _ listing: (devices: [SimDevice], sizes: [String: ItemSize]),
         protectedPaths: ProtectedPaths
     ) -> [CleanupSelectionRow] {
         listing.devices.map { device in
@@ -256,10 +267,12 @@ extension CleanupSelectionSession {
             return CleanupSelectionRow(
                 selectionItem: CleanupSelectionItem(
                     id: device.id,
-                    reclaimableBytes: listing.sizes[device.udid] ?? 0,
+                    reclaimableBytes: listing.sizes[device.udid]?.allocatedBytes ?? 0,
+                    freeableBytes: listing.sizes[device.udid]?.freeableBytes,
                     groupID: groupID,
                     isSelectable: reason == nil,
-                    disabledReason: reason
+                    disabledReason: reason,
+                    sharingKey: CloneSharing.key(for: device.deviceDirectory)
                 ),
                 title: device.name,
                 subtitle: reason ?? caption,

@@ -4,7 +4,7 @@ public enum DrillDownContent: Sendable {
     case children([ChildEntry])
     case childrenWithIssue([ChildEntry], String)
     case childrenWithDiagnostics([ChildEntry], summary: String, [AndroidSDKDiagnostic], totalCount: Int, truncated: Bool)
-    case devices([SimDevice], sizes: [String: Int64])
+    case devices([SimDevice], sizes: [String: ItemSize])
     case runtimes([SimRuntime])
     /// A source that answered with an error: `simctl` failing, a root that vanished between resolving and reading it.
     case unavailable(String)
@@ -54,7 +54,7 @@ public enum DrillDownContent: Sendable {
         return nil
     }
 
-    public var devices: (devices: [SimDevice], sizes: [String: Int64])? {
+    public var devices: (devices: [SimDevice], sizes: [String: ItemSize])? {
         if case let .devices(devices, sizes) = self { return (devices, sizes) }
         return nil
     }

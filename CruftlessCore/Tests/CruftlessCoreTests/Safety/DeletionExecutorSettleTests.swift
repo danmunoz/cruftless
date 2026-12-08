@@ -8,6 +8,11 @@ struct DeletionExecutorSettleTests {
     private static let baseline: Int64 = 100_000_000_000
     private static let fourGigabytes: Int64 = 4_000_000_000
 
+    /// The scan measured each device target as owning all of its allocated bytes.
+    private static func measured(_ targets: DeletionTarget...) -> SpaceSettleExpectation {
+        SpaceSettleExpectation(exclusiveBytesByTargetID: Dictionary(uniqueKeysWithValues: targets.map { ($0.id, $0.reclaimableBytes) }))
+    }
+
     @Test("A path delete reports mutating progress and never waits for space")
     func pathDeleteSkipsSettleWait() async throws {
         let tempBase = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -65,10 +70,12 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target)) { recorder.record($0) }
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target)) {
+            recorder.record($0)
+        }
 
         #expect(result.allSucceeded)
-        #expect(result.items[0].spaceSettle == .settled)
+        #expect(result.spaceSettle == .settled)
         #expect(recorder.values == [
             DeletionProgress(verb: .erase, targetName: "iPhone 17 Pro", phase: .mutating),
             DeletionProgress(verb: .erase, targetName: "iPhone 17 Pro", phase: .waitingForSpace)
@@ -94,10 +101,12 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target)) { recorder.record($0) }
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target)) {
+            recorder.record($0)
+        }
 
         #expect(result.allSucceeded)
-        #expect(result.items[0].spaceSettle == .settled)
+        #expect(result.spaceSettle == .settled)
         #expect(recorder.values == [
             DeletionProgress(verb: .delete, targetName: "iPhone 17 Pro", phase: .mutating),
             DeletionProgress(verb: .delete, targetName: "iPhone 17 Pro", phase: .waitingForSpace)
@@ -123,10 +132,12 @@ struct DeletionExecutorSettleTests {
             reclaimableBytes: sevenPointEightGigabytes,
             installation: SimRuntimeInstallation(identifier: "com.apple.CoreSimulator.SimRuntime.iOS-17-4", build: "A")
         )
-        let result = await executor.execute(DeletionPlan.single(target)) { recorder.record($0) }
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target)) {
+            recorder.record($0)
+        }
 
         #expect(result.allSucceeded)
-        #expect(result.items[0].spaceSettle == .settled)
+        #expect(result.spaceSettle == .settled)
         #expect(recorder.values == [
             DeletionProgress(verb: .remove, targetName: "iOS 17.4", phase: .mutating),
             DeletionProgress(verb: .remove, targetName: "iOS 17.4", phase: .waitingForSpace)
@@ -150,12 +161,12 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target))
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target))
 
         #expect(result.allSucceeded)
         #expect(!result.hasFailures)
         #expect(result.items[0].freedBytes == Self.fourGigabytes)
-        #expect(result.items[0].spaceSettle == .capped)
+        #expect(result.spaceSettle == .capped)
         #expect(result.items[0].status.failureReason == nil)
         #expect(sleeps.count == SpaceSettleDetector.capSamples(forExpectedBytes: Self.fourGigabytes) - 1)
     }
@@ -184,10 +195,10 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target))
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target))
 
         #expect(result.allSucceeded)
-        #expect(result.items[0].spaceSettle == .capped)
+        #expect(result.spaceSettle == .capped)
         #expect(FileManager.default.fileExists(atPath: deviceDirectory.path))
         #expect(FileManager.default.fileExists(atPath: blob.path))
     }
@@ -207,10 +218,10 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target))
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target))
 
         #expect(result.allSucceeded)
-        #expect(result.items[0].spaceSettle == .settled)
+        #expect(result.spaceSettle == .settled)
     }
 
     @Test("A failed erase never reaches the settle wait")
@@ -234,7 +245,9 @@ struct DeletionExecutorSettleTests {
             consequence: "",
             reclaimableBytes: Self.fourGigabytes
         )
-        let result = await executor.execute(DeletionPlan.single(target)) { recorder.record($0) }
+        let result = await executor.execute(DeletionPlan.single(target), settleExpectation: Self.measured(target)) {
+            recorder.record($0)
+        }
 
         #expect(result.failedCount == 1)
         #expect(sleeps.isEmpty)

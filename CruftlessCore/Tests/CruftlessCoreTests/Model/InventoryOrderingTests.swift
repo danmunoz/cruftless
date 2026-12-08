@@ -9,7 +9,7 @@ struct InventoryOrderingTests {
     )
 
     private func inventory(_ entries: [InventoryEntry]) -> Inventory {
-        Inventory(entries: entries, capacity: capacity, scannedAt: Date(timeIntervalSince1970: 1), sizesAreUpperBound: true)
+        Inventory(entries: entries, capacity: capacity, scannedAt: Date(timeIntervalSince1970: 1))
     }
 
     private func sized(_ location: TrackedLocation, bytes: Int64) -> InventoryEntry {

@@ -3,7 +3,7 @@ import Foundation
 public extension DeletionPlanner {
     /// Plans an explicitly selected set of simulator devices in one authorized batch.
     static func simulatorDevices(
-        _ devices: [(device: SimDevice, size: Int64)],
+        _ devices: [(device: SimDevice, size: ItemSize)],
         context: PlanningContext
     ) throws -> DeletionPlan {
         guard !devices.isEmpty else {
@@ -38,17 +38,25 @@ public extension DeletionPlanner {
         }
 
         let label = try simulatorDeviceBatchLabel(devices)
+        let locationId = devices[0].device.deviceSet.locationID
+        let total = context.freeableTotal(
+            of: CloneSharing.items(devices.map { ($0.device.deviceDirectory, $0.size.freeableBytes) }),
+            in: locationId
+        )
 
         return .plannedBatch(
             plans.flatMap(\.items),
             confirmLabel: label,
-            affectedLocationIds: [devices[0].device.deviceSet.locationID],
+            affectedLocationIds: [locationId],
             policyGeneration: context.policyGeneration,
-            simulatorToolchainGeneration: generations.first
+            simulatorToolchainGeneration: generations.first,
+            estimatedFreeableBytes: total.isExact ? total.bytes : nil,
+            freeableBasis: total.basis,
+            freeableBytesByTargetID: plans.reduce(into: [:]) { $0.merge($1.freeableBytesByTargetID) { first, _ in first } }
         )
     }
 
-    private static func simulatorDeviceBatchLabel(_ devices: [(device: SimDevice, size: Int64)]) throws -> String {
+    private static func simulatorDeviceBatchLabel(_ devices: [(device: SimDevice, size: ItemSize)]) throws -> String {
         let hasTestDelete = devices.contains { $0.device.deviceSet.kind == .xctest }
         guard Set(devices.map(\.device.deviceSet.kind)).count == 1 else {
             throw DeletionPlanningError.duplicateTarget(name: "Simulator devices from different device sets")
@@ -71,7 +79,7 @@ public extension DeletionPlanner {
         return label
     }
 
-    static func xctestSimulatorDelete(for device: SimDevice, size: Int64, context: PlanningContext) throws -> DeletionPlan {
+    static func xctestSimulatorDelete(for device: SimDevice, size: ItemSize, context: PlanningContext) throws -> DeletionPlan {
         guard device.deviceSet.kind == .xctest, device.deviceSet.isProductionRoot,
               device.state.isShutdown, device.toolchainGeneration != nil,
               let currentDevice = DeviceStore.parseDevicePlist(at: device.deviceDirectory.appendingPathComponent("device.plist"),
@@ -102,11 +110,12 @@ public extension DeletionPlanner {
                                    name: device.name,
                                    consequence: "Permanently deletes this retained Xcode test simulator, " +
                                        "including its apps, data and snapshots.",
-                                   reclaimableBytes: size),
+                                   reclaimableBytes: size.allocatedBytes),
             confirmLabel: "Delete Test Simulator",
             affectedLocationIds: [LocationCatalog.xctestDevices.id],
             policyGeneration: context.policyGeneration,
-            simulatorToolchainGeneration: device.toolchainGeneration
+            simulatorToolchainGeneration: device.toolchainGeneration,
+            freeableBytes: size.freeableBytes
         )
     }
 
@@ -159,7 +168,7 @@ public extension DeletionPlanner {
     /// Plans an erase of a simulator's installed apps and data.
     static func simulatorErase(
         for device: SimDevice,
-        size: Int64 = 0,
+        size: ItemSize = .zero,
         context: PlanningContext
     ) throws -> DeletionPlan {
         guard device.deviceSet.kind == .ordinary else {
@@ -180,21 +189,22 @@ public extension DeletionPlanner {
             consequence: device.state.isBooted
                 ? "Shuts this simulator down, then removes all installed apps and their data."
                 : "Removes all installed apps and their data from this simulator.",
-            reclaimableBytes: size
+            reclaimableBytes: size.allocatedBytes
         )
         return DeletionPlan.plannedSingle(
             target,
             confirmLabel: label,
             affectedLocationIds: [LocationCatalog.simulatorDevices.id],
             policyGeneration: context.policyGeneration,
-            simulatorToolchainGeneration: device.toolchainGeneration
+            simulatorToolchainGeneration: device.toolchainGeneration,
+            freeableBytes: size.freeableBytes
         )
     }
 
     /// Plans a complete deletion of a simulator device.
     static func simulatorDelete(
         for device: SimDevice,
-        size: Int64 = 0,
+        size: ItemSize = .zero,
         context: PlanningContext
     ) throws -> DeletionPlan {
         guard device.deviceSet.kind == .ordinary else {
@@ -219,14 +229,15 @@ public extension DeletionPlanner {
             consequence: device.state.isBooted
                 ? "Shuts this simulator down, then deletes it completely. Installed apps and configuration will be permanently lost."
                 : "Deletes this simulator completely. Installed apps and configuration will be permanently lost.",
-            reclaimableBytes: size
+            reclaimableBytes: size.allocatedBytes
         )
         return DeletionPlan.plannedSingle(
             target,
             confirmLabel: "Delete Permanently",
             affectedLocationIds: [LocationCatalog.simulatorDevices.id],
             policyGeneration: context.policyGeneration,
-            simulatorToolchainGeneration: device.toolchainGeneration
+            simulatorToolchainGeneration: device.toolchainGeneration,
+            freeableBytes: size.freeableBytes
         )
     }
 

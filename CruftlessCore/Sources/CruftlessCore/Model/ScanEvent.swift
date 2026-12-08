@@ -10,6 +10,8 @@ public enum ScanEvent: Sendable {
     case locationScanned(InventoryEntry)
     /// What that location's drill-down should render, measured by the same walk that produced the row.
     case locationContents(locationId: String, DrillDownContent)
+    /// Clone families split between that listing's items, from the same walk; nil when the walk kept none. Replaces any earlier table.
+    case locationCloneSharing(locationId: String, CloneSharing?)
     case completed(Inventory)
     /// A location whose size is incomplete: an unreadable subfolder, say.
     case failed(locationId: String, reason: String)

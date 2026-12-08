@@ -76,7 +76,8 @@ public struct CategoryRowView: View {
             icon: entry.location.icon,
             iconFileURL: entry.rootURLs.first,
             title: entry.location.title,
-            sizeBytes: entry.isUnavailable ? nil : entry.reclaimableBytes,
+            // Shows what clearing the location frees; whether it has anything to clear reads the allocated size.
+            sizeBytes: entry.isUnavailable ? nil : entry.freeableBytes,
             // Shows warnings only on flagged Detail rows.
             flagTint: nil,
             action: action,

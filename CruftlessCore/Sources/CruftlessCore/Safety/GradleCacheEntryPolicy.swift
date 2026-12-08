@@ -3,10 +3,10 @@ import Foundation
 
 /// Names Gradle documents for caches directly below its user-home `caches` directory.
 public enum GradleCacheEntryPolicy {
-    /// Sums only eligible direct cache directories, using their measured allocated sizes.
+    /// Sums only eligible direct cache directories, using what each frees on its own, since each is cleared alone.
     public static func cleanableBytes(in children: [ChildEntry], cacheRoots: [URL]) -> Int64 {
         children.reduce(0) { total, child in
-            isEligible(child, cacheRoots: cacheRoots) ? total + child.reclaimableBytes : total
+            isEligible(child, cacheRoots: cacheRoots) ? total + child.freeableBytes : total
         }
     }
 

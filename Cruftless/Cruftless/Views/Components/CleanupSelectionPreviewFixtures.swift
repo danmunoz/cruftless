@@ -50,11 +50,12 @@
         static func model(
             location: TrackedLocation = LocationCatalog.derivedData,
             contents: DrillDownContent = .children(childItems),
+            cloneSharing: CloneSharing? = nil,
             selectedIDs: Set<String> = []
         ) -> AppModel {
             let model = AppModel()
             let session = CleanupSelectionSession(location: location, policyGeneration: model.settings.platformGeneration)
-            session.update(contents: contents, isScanned: true, failure: nil, protectedPaths: .default)
+            session.update(contents: contents, cloneSharing: cloneSharing, isScanned: true, failure: nil, protectedPaths: .default)
             session.selection = CleanupSelection(selectedIDs: selectedIDs)
             if !session.resolution.invalidIDs.isEmpty {
                 session.notice = "Some selected items changed or disappeared. Clear Selection to resolve them before review."
@@ -62,6 +63,7 @@
             model.cleanupSessions[location.id] = session
             model.selectingLocationID = location.id
             model.drillDowns[location.id] = contents
+            model.cloneSharing[location.id] = cloneSharing
             model.scannedLocationIds = [location.id]
             model.hasStartedInitialScan = true
             return model
@@ -74,6 +76,15 @@
                 contents: .children(children),
                 selectedIDs: Set(children.filter(\.isOrphanedProject).map(\.id))
             )
+        }
+
+        /// Folders that share clones, all selected, sized exactly or, with a capped table, as an estimate.
+        static func sharedClonesSelectionModel(isCapped: Bool) -> AppModel {
+            let cloneSharing = isCapped ? CloneSharing.capped : PreviewFixtures.itemSharingCloneSharing
+            let children = PreviewFixtures.itemSharingChildren
+            let model = model(contents: .children(children), cloneSharing: cloneSharing, selectedIDs: Set(children.map(\.id)))
+            model.inventory = Inventory(entries: [PreviewFixtures.itemSharingEntry], capacity: PreviewFixtures.sampleCapacity)
+            return model
         }
 
         static func mixedSimulatorModel() -> AppModel {
@@ -202,10 +213,9 @@
                         reclaimableBytes: 2_500_000_000
                     ),
                     status: .partiallyFailed(reason: "Some files remained in use"),
-                    freedBytes: 1_800_000_000,
-                    spaceSettle: .capped
+                    freedBytes: 1_800_000_000
                 )
-            ])
+            ], spaceSettle: .capped)
             session.freeSpaceDelta = FreeSpaceDelta(before: 1_600_000_000, after: 5_966_000_000)
             return model
         }

@@ -45,6 +45,87 @@ import SwiftUI
         .batch(items, confirmLabel: confirmLabel)
     }
 
+    #Preview("Review: whole location, mostly clones") {
+        let target = previewPathTarget(
+            name: "DerivedData",
+            tier: .regen,
+            consequence: "Xcode rebuilds indexes and intermediates on the next build.",
+            reclaimableBytes: 12_000_000_000
+        )
+        return ReviewView(
+            plan: PreviewFixtures.wholeLocationPlan(
+                [target],
+                estimatedFreeableBytes: 1_400_000_000,
+                freeableBytesByTargetID: [target.id: 1_400_000_000]
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
+    #Preview("Review: selection of clones, an estimate") {
+        let targets = ["SuperApp-eszycidpyopumzgdpamntyyawoix", "Widgets-bxkqfwmzjrdhfqcnpaxlwuvtsgem"].map { name in
+            previewPathTarget(
+                name: name,
+                tier: .regen,
+                consequence: "Xcode recreates this on the next build.",
+                reclaimableBytes: 8_000_000_000
+            )
+        }
+        return ReviewView(
+            plan: PreviewFixtures.selectionPlan(
+                targets,
+                freeableBytesByTargetID: [targets[0].id: 1_500_000_000, targets[1].id: 2_000_000_000]
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
+    #Preview("Review: selection of clones, exact") {
+        let targets = ["SuperApp-eszycidpyopumzgdpamntyyawoix", "Widgets-bxkqfwmzjrdhfqcnpaxlwuvtsgem"].map { name in
+            previewPathTarget(
+                name: name,
+                tier: .regen,
+                consequence: "Xcode recreates this on the next build.",
+                reclaimableBytes: 8_000_000_000
+            )
+        }
+        return ReviewView(
+            plan: PreviewFixtures.exactSelectionPlan(
+                targets,
+                freeableBytes: 4_000_000_000,
+                freeableBytesByTargetID: [targets[0].id: 1_500_000_000, targets[1].id: 2_000_000_000]
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
+    #Preview("Review: selection, too many clones to count") {
+        let targets = ["SuperApp-eszycidpyopumzgdpamntyyawoix", "Widgets-bxkqfwmzjrdhfqcnpaxlwuvtsgem"].map { name in
+            previewPathTarget(
+                name: name,
+                tier: .regen,
+                consequence: "Xcode recreates this on the next build.",
+                reclaimableBytes: 8_000_000_000
+            )
+        }
+        return ReviewView(
+            plan: PreviewFixtures.selectionPlan(
+                targets,
+                freeableBytesByTargetID: [targets[0].id: 1_500_000_000, targets[1].id: 2_000_000_000],
+                isCapped: true
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
     #Preview("Review: regular") {
         ReviewView(
             plan: previewPlan([

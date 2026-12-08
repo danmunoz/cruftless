@@ -116,7 +116,7 @@ struct ProjectBuildOutputTests {
         let folder = try makeProjects(fixture)
         let location = LocationCatalog.projectBuildFolders
         func child(_ relativePath: String) -> ChildEntry {
-            DrillDownProvider.leafEntry(root: folder.appendingPathComponent(relativePath, isDirectory: true), bytes: 10, location: location)
+            DrillDownProvider.leafEntry(root: folder.appendingPathComponent(relativePath, isDirectory: true), size: 10, location: location)
         }
 
         let plan = try DeletionPlanner.projectBuildOutput(

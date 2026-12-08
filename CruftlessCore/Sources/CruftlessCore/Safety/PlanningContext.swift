@@ -11,10 +11,14 @@ public struct PlanningContext: Sendable {
 
     public let childrenProvider: @Sendable (TrackedLocation) -> [ChildEntry]
 
+    /// This session's clone tables by location id, for sizing a selection exactly.
+    public let cloneSharing: [String: CloneSharing]
+
     public init(
         protectedPaths: ProtectedPaths = .default,
         activeToolchainOverrideIdentifier: String? = nil,
         policyGeneration: UInt64 = 0,
+        cloneSharing: [String: CloneSharing] = [:],
         childrenProvider: @escaping @Sendable (TrackedLocation) -> [ChildEntry] = {
             DrillDownProvider.loadChildren(for: $0)
         }
@@ -22,14 +26,20 @@ public struct PlanningContext: Sendable {
         self.protectedPaths = protectedPaths
         self.activeToolchainOverrideIdentifier = activeToolchainOverrideIdentifier
         self.policyGeneration = policyGeneration
+        self.cloneSharing = cloneSharing
         self.childrenProvider = childrenProvider
     }
 
-    public static func live(protectedPaths: ProtectedPaths, policyGeneration: UInt64 = 0) -> PlanningContext {
+    public static func live(
+        protectedPaths: ProtectedPaths,
+        policyGeneration: UInt64 = 0,
+        cloneSharing: [String: CloneSharing] = [:]
+    ) -> PlanningContext {
         PlanningContext(
             protectedPaths: protectedPaths,
             activeToolchainOverrideIdentifier: ActiveToolchain.overrideIdentifier(),
-            policyGeneration: policyGeneration
+            policyGeneration: policyGeneration,
+            cloneSharing: cloneSharing
         )
     }
 
@@ -40,7 +50,21 @@ public struct PlanningContext: Sendable {
             protectedPaths: protectedPaths,
             activeToolchainOverrideIdentifier: activeToolchainOverrideIdentifier,
             policyGeneration: policyGeneration,
+            cloneSharing: cloneSharing,
             childrenProvider: provider
         )
+    }
+
+    /// What `items` in `locationId` free together: exact from this session's table, else their sum.
+    func freeableTotal(of items: [CloneSharing.Item], in locationId: String) -> FreeableTotal {
+        cloneSharing[locationId]?.freeableBytes(of: items) ?? .sum(items.map(\.freeableBytes))
+    }
+}
+
+extension FreeableTotal {
+    /// The plan basis this total stands for.
+    var basis: FreeableBasis {
+        if isExact { return .exact }
+        return isCapped ? .cappedItemSum : .itemSum
     }
 }

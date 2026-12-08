@@ -153,7 +153,7 @@ final class UninstallModel {
                 id: $0.id,
                 title: $0.name,
                 path: $0.validatedPath?.url.path(percentEncoded: false) ?? "",
-                bytes: $0.reclaimableBytes,
+                bytes: plan.expectedFreedBytes(for: $0),
                 consequence: $0.consequence
             )
         }

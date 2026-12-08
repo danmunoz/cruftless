@@ -8,10 +8,11 @@ public extension DeletionPlanner {
         _ footprint: AppFootprint,
         context: PlanningContext,
         exists: (URL) -> Bool = AppFootprintPlanning.existsWithoutFollowingLinks,
-        size: (URL) -> Int64 = AppFootprintPlanning.allocatedSize
+        size: (URL) -> ItemSize = AppFootprintPlanning.measuredSize
     ) throws -> DeletionPlan {
         let present = footprint.folders.filter { exists($0.url) }
         let pathGuard = PathGuard(roots: present.map(\.url), protectedPaths: context.protectedPaths)
+        var freeable: [String: Int64] = [:]
         let targets: [DeletionTarget] = try present.map { folder in
             let validated: ValidatedPath
             do {
@@ -22,21 +23,25 @@ public extension DeletionPlanner {
             guard let fingerprint = Fingerprint.capture(at: folder.url) else {
                 throw DeletionPlanningError.missingOnDisk(name: folder.title)
             }
+            let measured = size(folder.url)
+            let id = "app-footprint-\(folder.id)"
+            freeable[id] = measured.freeableBytes
             return .path(
-                id: "app-footprint-\(folder.id)",
+                id: id,
                 name: folder.title,
                 validatedPath: validated,
                 fingerprint: fingerprint,
                 tier: .regen,
                 consequence: folder.consequence,
-                reclaimableBytes: size(folder.url)
+                reclaimableBytes: measured.allocatedBytes
             )
         }
         try rejectOverlaps(among: targets)
         return DeletionPlan.plannedBatch(
             targets,
             confirmLabel: "Remove Cruftless Data",
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            freeableBytesByTargetID: freeable
         )
     }
 }
@@ -49,7 +54,8 @@ public enum AppFootprintPlanning {
         return lstat(url.path(percentEncoded: false), &info) == 0
     }
 
-    public static func allocatedSize(_ url: URL) -> Int64 {
-        DirectoryWalker.walk(url: url, inodeSet: InodeSet()).allocatedBytes
+    /// Allocated bytes and what deleting the folder alone frees, from one walk with its own inode set.
+    public static func measuredSize(_ url: URL) -> ItemSize {
+        ItemSize(DirectoryWalker.walk(url: url, inodeSet: InodeSet()))
     }
 }

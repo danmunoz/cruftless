@@ -26,37 +26,51 @@ public enum DeletionPlanner {
 
         try requirePathDeletion(location)
 
-        let pathGuard = PathGuard(roots: location.resolveRoots(), protectedPaths: context.protectedPaths)
-        var targets: [DeletionTarget] = []
-        for root in entry.roots {
-            if location.isCustomRoot(root.url) {
-                try targets.append(contentsOf: customRootTargets(
-                    under: root.url,
-                    location: location,
-                    children: context.childrenProvider(location),
-                    pathGuard: pathGuard,
-                    context: context
-                ))
-                continue
-            }
-            try targets.append(defaultRootTarget(
-                root,
-                entry: entry,
-                pathGuard: pathGuard,
-                context: context
-            ))
-        }
-
+        let (targets, freeableByTarget) = try wholeLocationTargets(entry, context: context)
         try rejectOverlaps(among: targets)
+        // Allocated bytes stay on each target; the clone-aware figure is Review's estimate only.
+        // The location's figure is exact unless the plan leaves part of the location behind.
         let plan = DeletionPlan.plannedBatch(
             targets,
             affectedLocationIds: [location.id],
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            estimatedFreeableBytes: entry.eligibleFreeableBytes,
+            freeableBasis: entry.eligibleCleanupBytes == entry.reclaimableBytes ? .exact : .locationFloor,
+            freeableBytesByTargetID: freeableByTarget
         )
         guard !plan.isEmpty else {
             throw DeletionPlanningError.nothingToPlan(title: location.title)
         }
         return plan
+    }
+
+    /// Every root's targets with what each frees alone: a custom root's children, else the root itself.
+    private static func wholeLocationTargets(
+        _ entry: InventoryEntry,
+        context: PlanningContext
+    ) throws -> (targets: [DeletionTarget], freeable: [String: Int64]) {
+        let location = entry.location
+        let pathGuard = PathGuard(roots: location.resolveRoots(), protectedPaths: context.protectedPaths)
+        var targets: [DeletionTarget] = []
+        var freeable: [String: Int64] = [:]
+        for root in entry.roots {
+            if location.isCustomRoot(root.url) {
+                let children = context.childrenProvider(location)
+                try targets.append(contentsOf: customRootTargets(
+                    under: root.url,
+                    location: location,
+                    children: children,
+                    pathGuard: pathGuard,
+                    context: context
+                ))
+                freeable.merge(freeableBytesByID(children)) { first, _ in first }
+                continue
+            }
+            let target = try defaultRootTarget(root, entry: entry, pathGuard: pathGuard, context: context)
+            targets.append(target)
+            freeable[target.id] = root.freeableBytes
+        }
+        return (targets, freeable)
     }
 
     /// The single target for one of the location's own roots: the folder itself, through `validateRoot`.
@@ -136,7 +150,8 @@ public enum DeletionPlanner {
         return DeletionPlan.plannedSingle(
             builtTarget,
             affectedLocationIds: [location.id],
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            freeableBytes: child.freeableBytes
         )
     }
 
@@ -163,10 +178,17 @@ public enum DeletionPlanner {
         }
         try rejectOverlaps(among: targets)
 
+        let total = context.freeableTotal(
+            of: CloneSharing.items(children.map { ($0.url, $0.freeableBytes) }),
+            in: location.id
+        )
         let plan = DeletionPlan.plannedBatch(
             targets,
             affectedLocationIds: [location.id],
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            estimatedFreeableBytes: total.isExact ? total.bytes : nil,
+            freeableBasis: total.basis,
+            freeableBytesByTargetID: freeableBytesByID(children)
         )
         guard !plan.isEmpty else {
             throw DeletionPlanningError.nothingToPlan(title: location.title)
@@ -256,5 +278,12 @@ public enum DeletionPlanner {
             throw DeletionPlanningError.orphanedProjectChanged(name: name)
         }
         return .derivedDataProjectMissing(folder: child.url, workspacePath: workspacePath, name: name)
+    }
+}
+
+extension DeletionPlanner {
+    /// Each child's own freeable bytes keyed by its id, which is also the id of the path target built from it.
+    static func freeableBytesByID(_ children: [ChildEntry]) -> [String: Int64] {
+        Dictionary(children.map { ($0.id, $0.freeableBytes) }) { first, _ in first }
     }
 }

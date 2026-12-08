@@ -19,13 +19,10 @@ extension DrillDownProvider {
         discovery.scan(roots)
         let packages = discovery.packages.values.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
         var children = packages
-        let measuredTotal = rootSizes.reduce(Int64(0)) { $0 + $1.allocatedBytes }
-        let classifiedTotal = children.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
-        let unclassifiedBytes = max(0, measuredTotal - classifiedTotal)
         children.append(unclassifiedEntry(
             id: "androidSDK-unclassified",
             name: "Unclassified SDK contents",
-            bytes: unclassifiedBytes,
+            size: remainder(of: rootSizes, after: children),
             root: roots.first,
             consequence: "Read-only Android SDK data that is not classified as a package."
         ))
@@ -52,31 +49,29 @@ extension DrillDownProvider {
             let path = ProtectedPaths.normalize(device.directory)
             let mtime = lstat(path, &statBuf) == 0 ? statBuf.st_mtimespec : timespec()
             let image = device.systemImage.map { " · \($0)" } ?? ""
-            let measured = knownSizes.values.compactMap { $0[path]?.allocatedBytes }.first
-                ?? rootSizes.first(where: { ProtectedPaths.normalize($0.url) == path })?.allocatedBytes
-                ?? DirectoryWalker.walk(url: device.directory, inodeSet: inodeSet).allocatedBytes
-            let size = measuredDirectories.insert(path).inserted ? measured : 0
+            let measured = knownSizes.values.compactMap { $0[path].map(ItemSize.init) }.first
+                ?? rootSizes.first(where: { ProtectedPaths.normalize($0.url) == path })
+                .map { ItemSize(allocatedBytes: $0.allocatedBytes, freeableBytes: $0.freeableBytes) }
+                ?? ItemSize(DirectoryWalker.walk(url: device.directory, inodeSet: inodeSet))
+            let size = measuredDirectories.insert(path).inserted ? measured : .zero
             return ChildEntry(
                 id: "androidAVDs-\(device.registryPath)",
                 name: "\(device.displayName) · \(device.registryName)\(image)",
                 url: device.directory,
-                reclaimableBytes: size,
+                reclaimableBytes: size.allocatedBytes,
                 staleness: calculateStaleness(url: device.directory, source: .newestChildMtime, statMtime: mtime),
                 tier: .info,
-                consequence: "Android Virtual Device. Its apps, settings, snapshots and disk images are user data."
+                consequence: "Android Virtual Device. Its apps, settings, snapshots and disk images are user data.",
+                freeableBytes: size.freeableBytes
             )
         }.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
-        let measuredTotal = rootSizes.reduce(Int64(0)) { $0 + $1.allocatedBytes }
-        let classifiedTotal = children.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
-        let remainder = max(0, measuredTotal - classifiedTotal)
-        if remainder > 0 {
-            children.append(ChildEntry(
+        let rest = remainder(of: rootSizes, after: children)
+        if rest.allocatedBytes > 0 {
+            children.append(unclassifiedEntry(
                 id: "androidAVDs-unclassified",
                 name: "Unclassified AVD contents",
-                url: roots.first ?? URL(fileURLWithPath: "/"),
-                reclaimableBytes: remainder,
-                staleness: StalenessInfo(lastUsedDate: nil),
-                tier: .info,
+                size: rest,
+                root: roots.first,
                 consequence: "Read-only AVD registry and unclassified contents."
             ))
         }
@@ -94,26 +89,36 @@ extension DrillDownProvider {
         let mtime = lstat(path, &statBuf) == 0 ? statBuf.st_mtimespec : timespec()
         let revision = package.revision.map { " · \($0)" } ?? ""
         let identity = package.packagePath.map { " (\($0))" } ?? ""
+        let size = knownSizes[path] ?? DirectoryWalker.walk(url: url, inodeSet: inodeSet)
         return ChildEntry(
             id: "androidSDK-\(path)",
             name: "\(package.displayName)\(revision)\(identity)",
             url: url,
-            reclaimableBytes: knownSizes[path]?.allocatedBytes ?? DirectoryWalker.walk(url: url, inodeSet: inodeSet).allocatedBytes,
+            reclaimableBytes: size.allocatedBytes,
             staleness: calculateStaleness(url: url, source: .newestChildMtime, statMtime: mtime),
             tier: .info,
-            consequence: "Installed Android SDK package. Removed one at a time through Android tools."
+            consequence: "Installed Android SDK package. Removed one at a time through Android tools.",
+            freeableBytes: size.exclusiveBytes
         )
     }
 
-    private static func unclassifiedEntry(id: String, name: String, bytes: Int64, root: URL?, consequence: String) -> ChildEntry {
+    /// The measured roots minus the classified rows; its freeable part is at most what the rows leave of the roots' freeable.
+    static func remainder(of rootSizes: [RootSize], after children: [ChildEntry]) -> ItemSize {
+        let allocated = rootSizes.reduce(Int64(0)) { $0 + $1.allocatedBytes } - children.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
+        let freeable = rootSizes.reduce(Int64(0)) { $0 + $1.freeableBytes } - children.reduce(Int64(0)) { $0 + $1.freeableBytes }
+        return ItemSize(allocatedBytes: max(0, allocated), freeableBytes: max(0, freeable))
+    }
+
+    private static func unclassifiedEntry(id: String, name: String, size: ItemSize, root: URL?, consequence: String) -> ChildEntry {
         ChildEntry(
             id: id,
             name: name,
             url: root ?? URL(fileURLWithPath: "/"),
-            reclaimableBytes: bytes,
+            reclaimableBytes: size.allocatedBytes,
             staleness: StalenessInfo(lastUsedDate: nil),
             tier: .info,
-            consequence: consequence
+            consequence: consequence,
+            freeableBytes: size.freeableBytes
         )
     }
 }

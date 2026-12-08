@@ -79,28 +79,47 @@ public struct ItemOutcome: Sendable, Hashable, Identifiable {
 
     public let target: DeletionTarget
     public let status: ItemOutcomeStatus
+    /// Allocated bytes: the plan's size for this item on success, or what a partial failure measured as gone.
     public let freedBytes: Int64
-    /// Space-settle outcome for a successful simctl target.
-    public let spaceSettle: SpaceSettleOutcome?
+    /// What this item frees on its own, as the plan estimated it; never above `freedBytes`.
+    public let estimatedFreeableBytes: Int64
 
     public init(
         target: DeletionTarget,
         status: ItemOutcomeStatus,
         freedBytes: Int64,
-        spaceSettle: SpaceSettleOutcome? = nil
+        estimatedFreeableBytes: Int64? = nil
     ) {
         self.target = target
         self.status = status
         self.freedBytes = freedBytes
-        self.spaceSettle = spaceSettle
+        self.estimatedFreeableBytes = min(max(0, estimatedFreeableBytes ?? freedBytes), max(0, freedBytes))
+    }
+
+    /// The same outcome with the plan's freeable estimate for its target, when the plan has one.
+    func estimating(_ freeableBytes: Int64?) -> ItemOutcome {
+        guard let freeableBytes else { return self }
+        return ItemOutcome(target: target, status: status, freedBytes: freedBytes, estimatedFreeableBytes: freeableBytes)
     }
 }
 
 /// The immutable outcome of executing a `DeletionPlan`.
 public struct DeletionResult: Sendable, Hashable {
     public let items: [ItemOutcome]
+    /// How the plan's one wait for `simctl` free space ended; nil when no `simctl` target succeeded.
+    public let spaceSettle: SpaceSettleOutcome?
+    /// A whole-location plan's own freeable figure, which counts clones shared between its targets once.
+    public let planFreeableBytes: Int64?
 
-    /// Bytes that actually came off disk, including the part a partially failed item did manage to remove.
+    /// What the items that came off disk free by estimate: the plan's figure when every item succeeded, else their own sum.
+    public var estimatedFreeableBytes: Int64 {
+        if allSucceeded, let planFreeableBytes { return planFreeableBytes }
+        return items.reduce(0) { sum, item in
+            item.status.isSuccess || item.status.isPartialFailure ? sum + item.estimatedFreeableBytes : sum
+        }
+    }
+
+    /// Allocated bytes of what came off disk, including the part a partially failed item did manage to remove.
     public var totalFreedBytes: Int64 {
         items.reduce(0) { sum, item in
             item.status.isSuccess || item.status.isPartialFailure ? sum + item.freedBytes : sum
@@ -137,7 +156,9 @@ public struct DeletionResult: Sendable, Hashable {
         !items.isEmpty && succeededCount == items.count
     }
 
-    public init(items: [ItemOutcome]) {
+    public init(items: [ItemOutcome], spaceSettle: SpaceSettleOutcome? = nil, planFreeableBytes: Int64? = nil) {
         self.items = items
+        self.spaceSettle = spaceSettle
+        self.planFreeableBytes = planFreeableBytes
     }
 }

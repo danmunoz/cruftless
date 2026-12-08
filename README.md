@@ -39,8 +39,9 @@ access to any protected folders your setup uses, and runs the first scan.
 - Opens each location in a detail screen with an explanation of its contents
   and the risk of deleting them.
 - Tags Derived Data folders whose project was deleted or moved.
-- Shows APFS allocated size, not misleading logical file size, and reports
-  purgeable space separately from free space.
+- Shows the space clearing each location would free, measured from APFS
+  allocated size with clones counted once, not misleading logical file size,
+  and reports purgeable space separately from free space.
 - Lets you protect your own folders from deletion.
 - Scans Apple development, Android development, or both.
 - Runs locally, with no account, analytics, or telemetry.
@@ -147,10 +148,24 @@ link does not include it.
 ## About the numbers
 
 Cruftless measures allocated disk usage, including filesystem metadata, and
-counts hardlinked files once per volume and inode. Blocks shared between APFS
-clones are still counted in full, so totals that involve clones are an upper
-bound. Purgeable space is shown separately because macOS already counts it as
-free.
+counts hardlinked files once per volume and inode. Each row shows what
+clearing that location would free: blocks shared between APFS clones inside
+the location count once. The total is approximate in both directions:
+compressed clones still count once per copy, and clones shared with another
+location count in neither. Items in a location's detail screen show what
+deleting each one alone would free. Clones shared between items belong to none
+of them, so the screen lists that space once, as "Shared between items", and
+space the row holds outside every listed item, such as loose files, as "Not in
+any item"; the items plus those lines add up to the row. An item that holds
+much more than it frees notes its allocated size and the part it shares with
+clones. A selection's total counts clones shared among the selected items
+once, from the same scan, so it shows without "about"; it falls back to adding
+each item's own figure, and reads "about", when the location has not been
+scanned this session or shares too many clones between items to count. A
+whole-location clear shows the location's figure. Compressed files count in
+full even when cloned, because macOS reports no sharing for them. After a
+deletion, Result shows the change in free space it measured. Purgeable space
+is shown separately because macOS already counts it as free.
 
 ## Uninstall
 

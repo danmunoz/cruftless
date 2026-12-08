@@ -68,6 +68,8 @@ public actor ScanEngine {
         var childBreakdowns: [String: [String: SizeResult]] = [:]
         /// What this location's drill-down should render.
         var contents: DrillDownContent?
+        /// Clone families split between the listed items, from the same walk as `contents`.
+        var cloneSharing: CloneSharing?
     }
 
     /// What one scan shares with each location it walks.
@@ -220,6 +222,8 @@ extension ScanEngine {
                     continuation.yield(.locationScanned(entry))
                 }
                 if let contents = outcome.contents {
+                    // The table goes first, so a listing never lands beside a table from another walk.
+                    continuation.yield(.locationCloneSharing(locationId: outcome.locationId, outcome.cloneSharing))
                     continuation.yield(.locationContents(locationId: outcome.locationId, contents))
                 }
                 // Emits partial rows before their failure notices.

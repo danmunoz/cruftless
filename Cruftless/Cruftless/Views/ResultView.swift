@@ -45,6 +45,24 @@ public struct ResultView: View {
         .preference(key: ContentHeightPreference.self, value: contentHeight + footerHeight)
     }
 
+    /// The measured change in free space when it covers the plan, the plan's estimate otherwise.
+    private var freedSpace: FreedSpaceReport {
+        FreedSpaceReport(
+            result: result,
+            freeBytesBefore: freeSpaceDelta?.before,
+            freeBytesAfter: freeSpaceDelta?.after,
+            isMeasurable: freeSpaceDelta?.coversPlan ?? false
+        )
+    }
+
+    /// True when the item estimates below differ from the space that came back by more than a tenth, either way.
+    private var itemSizesDifferFromMeasured: Bool {
+        let itemsTotal = result.items.reduce(Int64(0)) { sum, item in
+            item.status.isSuccess || item.status.isPartialFailure ? sum + item.estimatedFreeableBytes : sum
+        }
+        return freedSpace.source == .measured && abs(freedSpace.bytes - itemsTotal) * 10 > max(itemsTotal, freedSpace.bytes)
+    }
+
     /// True when anything in the batch was not a clean success: a real failure or an item the run never reached.
     private var hasIncompleteItems: Bool {
         result.hasFailures || result.notAttemptedCount > 0
@@ -58,11 +76,11 @@ public struct ResultView: View {
                 .foregroundStyle(hasIncompleteItems ? .orange : .green)
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(ByteFormatter.format(result.totalFreedBytes))
+                Text(ByteFormatter.format(freedSpace.bytes))
                     .font(.system(size: 28, weight: .semibold))
                     .monospacedDigit()
 
-                Text("freed")
+                Text(freedSpace.source == .measured ? "freed" : "freed, estimated")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
@@ -72,6 +90,14 @@ public struct ResultView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+
+            if let note = result.spaceSettle?.note {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)
@@ -129,6 +155,17 @@ public struct ResultView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if itemSizesDifferFromMeasured {
+                Text(
+                    "Item sizes are estimates of what each frees alone. The total above is the free space that came back, "
+                        + "which is more when deleted items shared clones with each other and less when they shared them with "
+                        + "something kept."
+                )
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
             ForEach(result.items) { item in
                 let glyph = outcomeGlyph(for: item.status)
 
@@ -150,18 +187,11 @@ public struct ResultView: View {
                                 .foregroundStyle(glyph.tint)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-
-                        if let note = item.spaceSettle?.note {
-                            Text(note)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
                     }
 
                     Spacer(minLength: 8)
 
-                    Text(item.status.isSuccess || item.status.isPartialFailure ? ByteFormatter.format(item.freedBytes) : "-")
+                    Text(item.status.isSuccess || item.status.isPartialFailure ? ByteFormatter.format(item.estimatedFreeableBytes) : "-")
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -191,14 +221,12 @@ public struct ResultView: View {
     private func previewOutcome(
         _ name: String,
         _ status: ItemOutcomeStatus,
-        _ bytes: Int64,
-        spaceSettle: SpaceSettleOutcome? = nil
+        _ bytes: Int64
     ) -> ItemOutcome {
         ItemOutcome(
             target: .simulatorErase(udid: name, name: name, isBooted: false, consequence: "", reclaimableBytes: bytes),
             status: status,
-            freedBytes: status.isSuccess ? bytes : 0,
-            spaceSettle: spaceSettle
+            freedBytes: status.isSuccess ? bytes : 0
         )
     }
 
@@ -311,11 +339,65 @@ public struct ResultView: View {
     // A capped settle remains successful.
     #Preview("Result: space still arriving") {
         ResultView(
-            result: DeletionResult(items: [
-                previewOutcome("iPhone 17 Pro", .succeeded, 4_500_000_000, spaceSettle: .capped),
-                previewOutcome("ModuleCache.noindex", .succeeded, 3_200_000_000)
-            ]),
+            result: DeletionResult(
+                items: [
+                    previewOutcome("iPhone 17 Pro", .succeeded, 4_500_000_000),
+                    previewOutcome("ModuleCache.noindex", .succeeded, 3_200_000_000)
+                ],
+                spaceSettle: .capped
+            ),
             freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 5_500_000_000),
+            onDone: {}
+        )
+        .frame(width: PopoverMetrics.width)
+        .frame(minHeight: PopoverMetrics.contentMinHeight, maxHeight: PopoverMetrics.height)
+    }
+
+    // Retained test simulators cloned from one another: their item sizes add up to far more than came back.
+    #Preview("Result: clones freed once") {
+        ResultView(
+            result: DeletionResult(
+                items: (1 ... 12).map { previewOutcome("iPhone 17 Pro test \($0)", .succeeded, 23_000_000_000) },
+                spaceSettle: .settled
+            ),
+            freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 42_500_000_000),
+            onDone: {}
+        )
+        .frame(width: PopoverMetrics.width)
+        .frame(minHeight: PopoverMetrics.contentMinHeight, maxHeight: PopoverMetrics.height)
+    }
+
+    // The same clones with per-item estimates: each row shows what it frees alone, and the shared template came back too.
+    #Preview("Result: clones with per-item estimates") {
+        ResultView(
+            result: DeletionResult(
+                items: (1 ... 12).map { index in
+                    ItemOutcome(
+                        target: .simulatorDelete(
+                            udid: "\(index)", name: "iPhone 17 Pro test \(index)", isBooted: false, consequence: "",
+                            reclaimableBytes: PreviewFixtures.clonedTestDeviceSize.allocatedBytes
+                        ),
+                        status: .succeeded,
+                        freedBytes: PreviewFixtures.clonedTestDeviceSize.allocatedBytes,
+                        estimatedFreeableBytes: PreviewFixtures.clonedTestDeviceSize.freeableBytes
+                    )
+                },
+                spaceSettle: .settled
+            ),
+            freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 42_500_000_000),
+            onDone: {}
+        )
+        .frame(width: PopoverMetrics.width)
+        .frame(minHeight: PopoverMetrics.contentMinHeight, maxHeight: PopoverMetrics.height)
+    }
+
+    // A target on another volume: the startup volume's free space cannot show it, so the headline is the estimate.
+    #Preview("Result: estimate only") {
+        ResultView(
+            result: DeletionResult(items: [
+                previewOutcome("build", .succeeded, 2_300_000_000)
+            ]),
+            freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 2_500_000_000, coversPlan: false),
             onDone: {}
         )
         .frame(width: PopoverMetrics.width)

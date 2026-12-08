@@ -208,7 +208,7 @@ struct ScanDrillDownContentsTests {
             return
         }
         #expect(listed.map(\.udid) == [udid])
-        #expect((sizes[udid] ?? 0) > 0)
+        #expect((sizes[udid]?.allocatedBytes ?? 0) > 0)
     }
 
     @Test("A failed runtime lookup makes the devices drill-down unavailable too")

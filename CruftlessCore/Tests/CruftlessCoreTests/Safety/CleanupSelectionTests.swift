@@ -21,7 +21,7 @@ struct CleanupSelectionTests {
         let resolution = selection.resolution(in: items)
         #expect(selection.selectedIDs == ["one", "two"])
         #expect(resolution.selectedCount == 2)
-        #expect(resolution.estimatedBytes == 350)
+        #expect(resolution.freeableBytes == 350)
         #expect(resolution.isValid)
     }
 
@@ -32,7 +32,7 @@ struct CleanupSelectionTests {
         let refreshed = items + [CleanupSelectionItem(id: "future", reclaimableBytes: 700, isSelectable: true)]
 
         #expect(selection.selectedIDs == ["one", "two", "three"])
-        #expect(selection.resolution(in: refreshed).estimatedBytes == 850)
+        #expect(selection.resolution(in: refreshed).freeableBytes == 850)
         #expect(!selection.selectedIDs.contains("future"))
     }
 

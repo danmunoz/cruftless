@@ -16,7 +16,7 @@ struct OrphanedProjectsCard: View {
                 .frame(width: PopoverMetrics.iconSlot)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Orphaned projects · \(suggestion.count) · \(ByteFormatter.format(suggestion.reclaimableBytes))")
+                Text("Orphaned projects · \(suggestion.count) · about \(ByteFormatter.format(suggestion.reclaimableBytes))")
                     .font(.system(size: 13))
                     .monospacedDigit()
                     .lineLimit(1)
