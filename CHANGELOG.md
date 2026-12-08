@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `cruftless`, a command-line client for coding agents, embedded in the app at
+  `Contents/Helpers/cruftless`. It reads the inventory Cruftless measured and
+  stages cleanup requests that you approve in the Review step. Nothing is
+  deleted without your click. `cruftless skill` prints agent instructions that
+  match the installed version.
+
 ## [1.6.1]
 
 ### Changed

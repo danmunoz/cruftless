@@ -33,6 +33,9 @@ struct ArgumentParserTests {
         let help = try parse("--help")
         #expect(help.help && help.command == nil)
         #expect(try parse("list", "x", "--help").help)
+        for code in AgentExitCode.allCases where code != .success {
+            #expect(AgentArgumentParser.usage.contains("\(code.rawValue) "))
+        }
     }
 
     @Test("List arguments")

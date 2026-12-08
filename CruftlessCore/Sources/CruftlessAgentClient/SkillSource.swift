@@ -1,4 +1,5 @@
 import CruftlessAgentProtocol
+import Foundation
 
 public protocol SkillSource: Sendable {
     func skillText() throws -> String
@@ -22,5 +23,42 @@ public struct MissingSkillSource: SkillSource {
 
     public func skillText() throws -> String {
         throw AgentError.protocolFailure("This build does not bundle the skill.")
+    }
+}
+
+/// Reads `agent-skill.md` from the Resources folder of the app enclosing this binary.
+public struct BundleSkillSource: SkillSource {
+    public static let resourceName = "agent-skill.md"
+
+    public let enclosingApp: @Sendable () -> URL?
+    public let readFile: @Sendable (URL) throws -> Data
+    public let bundleIdentifier: @Sendable (URL) -> String?
+
+    public init(
+        enclosingApp: @escaping @Sendable () -> URL? = { AppBundleLocator.enclosingApp() },
+        readFile: @escaping @Sendable (URL) throws -> Data = { try Data(contentsOf: $0) },
+        bundleIdentifier: @escaping @Sendable (URL) -> String? = { Bundle(url: $0)?.bundleIdentifier }
+    ) {
+        self.enclosingApp = enclosingApp
+        self.readFile = readFile
+        self.bundleIdentifier = bundleIdentifier
+    }
+
+    public func skillText() throws -> String {
+        guard let app = enclosingApp() else {
+            throw AgentError.unavailable(.notInstalled, "This cruftless binary is not inside Cruftless.app.")
+        }
+        let verified = try AppBundleLocator.verified(app, identifier: bundleIdentifier)
+        let file = verified.appendingPathComponent("Contents/Resources/\(Self.resourceName)")
+        let data: Data
+        do {
+            data = try readFile(file)
+        } catch {
+            throw AgentError.protocolFailure("The bundled skill is missing at \(file.path).")
+        }
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw AgentError.protocolFailure("The bundled skill at \(file.path) is not valid UTF-8.")
+        }
+        return text
     }
 }

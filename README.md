@@ -127,6 +127,73 @@ part of what you asked for.
   acknowledgement. Cruftless cannot verify that Gradle has stopped using those
   files: a running build may be interrupted, and offline builds may fail.
 
+## Command line for agents
+
+`cruftless` is a small command-line client for coding agents such as Claude
+Code and Codex. It reads what Cruftless already measured and asks you to
+approve a cleanup. It never deletes anything itself: **every deletion still
+needs your click on Delete in the Review step inside the app.** There is no
+`--yes` and no headless mode.
+
+```bash
+cruftless status                            # is Cruftless reachable (never launches it)
+cruftless scan --json                       # one row per tracked location
+cruftless list '<location>' --json          # items in one location, largest first
+cruftless request '<location>' --items '<id>' '<id>'
+cruftless request '<location>' --select orphaned
+cruftless request-status '<request-id>' --wait 60
+cruftless cancel '<request-id>'             # withdraw a request that is not yet executing
+cruftless skill                             # the agent instructions, for this version
+```
+
+`status` never launches the app. `scan`, `list` and `request` start Cruftless
+in the background if it is not running, once the first-run welcome is done.
+`cruftless --help` lists the exit codes.
+
+**Install.** The Homebrew cask links `cruftless` onto your `PATH`. For a DMG
+install, link the binary inside the app yourself, and make sure `~/.local/bin` is on
+your `PATH` (`/usr/local/bin` may not exist on Apple silicon and needs `sudo`):
+
+```bash
+mkdir -p ~/.local/bin
+ln -s /Applications/Cruftless.app/Contents/Helpers/cruftless ~/.local/bin/cruftless
+```
+
+**Teach your agent.** Print the skill with `cruftless skill` and add it to your
+agent's instructions or skills folder. Sandboxed agents need the socket
+allowed. It lives at `~/Library/Application Support/Cruftless/Agent/agent.sock`.
+
+- Claude Code: add the socket path to `sandbox.network.allowUnixSockets`, or
+  `cruftless` to `sandbox.excludedCommands`.
+- Codex: set `sandbox_workspace_write.network_access = true`, or use a
+  permission profile with `network.enabled = true` and
+  `unix_sockets = { "<socket path>" = "allow" }`. Codex cannot launch apps from
+  its sandbox, so start Cruftless first.
+
+**Optional hook.** To catch common `rm` calls on these folders, add a `PreToolUse` hook to
+`~/.claude/settings.json`. This is an example, not installed by the app, and
+it is a pattern match rather than a guarantee. It also blocks `git rm` and
+removing a project's own `.gradle` folder. Exit code 2 blocks the call and
+shows the message to the agent. It needs `jq`.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command' | grep -Eq '(^|[[:space:];&|/(])rm[[:space:]].*(Library/Developer|\\.gradle|Library/Android|Library/Caches/Google/AndroidStudio)' && { echo 'Blocked: use the cruftless CLI (run: cruftless skill) instead of rm in Xcode, simulator and Android data folders.' >&2; exit 2; }; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## Privacy
 
 Inventory and cleanup run on your Mac. Cruftless contacts the network only

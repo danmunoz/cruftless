@@ -35,6 +35,12 @@ public enum AgentArgumentParser {
 
     selectors: orphaned, unavailable
     options: --json prints one JSON document; --help prints this text
+
+    exit codes:
+      0 ok            4 declined      7 ran, some items not done
+      1 internal      5 expired, cancelled or unknown request id
+      2 usage         6 app unavailable   8 still waiting   9 busy
+      3 refused at planning
     """
 
     private static let optionNames: Set<String> = ["--items", "--select", "--all", "--wait", "--limit", "--refresh", "--json", "--help"]

@@ -85,6 +85,8 @@ fi
 
 cask_path="$tap_dir/Casks/cruftless.rb"
 require_file "$cask_path"
+grep -Fqx '  binary "#{appdir}/Cruftless.app/Contents/Helpers/cruftless"' "$cask_path" ||
+  die "cask lacks the CLI stanza: binary \"#{appdir}/Cruftless.app/Contents/Helpers/cruftless\" (see RELEASING.md)"
 ruby - "$cask_path" "$version" "$expected_checksum" <<'RUBY'
 path, version, checksum = ARGV
 content = File.read(path)
