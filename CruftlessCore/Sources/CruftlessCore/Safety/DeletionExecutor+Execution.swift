@@ -82,12 +82,18 @@ extension DeletionExecutor {
             if item.settlesFreeSpace, settle.baselineFreeBytes == nil {
                 settle.baselineFreeBytes = await capacitySampler()
             }
+            // A path delete in the settle window frees space at once; the baseline absorbs it, so arrival counts `simctl` space only.
+            let freeBeforePath = settle.isOpen && !item.settlesFreeSpace ? await capacitySampler() : nil
             let outcome = await executeSingle(
                 item,
                 affectedLocationIds: plan.affectedLocationIds,
                 policyGeneration: plan.policyGeneration,
                 gradleCacheRiskAcknowledgement: admission.gradleAcknowledgement
             ).estimating(plan.freeableBytesByTargetID[item.id])
+            if let freeBeforePath {
+                let freeAfterPath = await capacitySampler()
+                settle.absorbPathDelete(freeBefore: freeBeforePath, freeAfter: freeAfterPath, held: item.reclaimableBytes)
+            }
             outcomes.append(outcome)
             // The last `simctl` target stays active in Review while the plan's space arrives.
             if index == settle.lastIndex {
@@ -218,9 +224,20 @@ extension DeletionExecutor {
 }
 
 /// The one settle wait a plan runs after its last `simctl` target.
-private struct PlanSettle {
+struct PlanSettle {
     let lastIndex: Int?
     var baselineFreeBytes: Int64?
     var hasRun = false
     var outcome: SpaceSettleOutcome?
+
+    /// Sampled and not yet waited on: free space that changes now counts toward the wait.
+    var isOpen: Bool {
+        baselineFreeBytes != nil && !hasRun
+    }
+
+    /// Raises the baseline by what a path delete freed, never by more than the path held.
+    mutating func absorbPathDelete(freeBefore: Int64, freeAfter: Int64, held: Int64) {
+        guard let baseline = baselineFreeBytes else { return }
+        baselineFreeBytes = baseline + min(max(0, freeAfter - freeBefore), max(0, held))
+    }
 }
