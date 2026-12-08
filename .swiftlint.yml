@@ -47,7 +47,7 @@ custom_rules:
       - ".*\\.swift"
     excluded:
       - ".*/Safety/DeletionExecutor\\.swift"
-      - ".*/Tests/CruftlessCoreTests/Support/TestFileSystem\\.swift"
+      - ".*/Tests/(CruftlessCoreTests|CruftlessAgentTests)/Support/TestFileSystem\\.swift"
     message: "Deletion primitives may only be called inside DeletionExecutor.swift (guarded) or the test-only TestFileSystem helper."
     severity: error
   no_named_defaults_suite:

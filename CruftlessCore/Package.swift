@@ -8,7 +8,9 @@ let package = Package(
     ],
     products: [
         .library(name: "CruftlessCore", targets: ["CruftlessCore"]),
-        .library(name: "CruftlessFixtures", targets: ["CruftlessFixtures"])
+        .library(name: "CruftlessFixtures", targets: ["CruftlessFixtures"]),
+        .library(name: "CruftlessAgentProtocol", targets: ["CruftlessAgentProtocol"]),
+        .library(name: "CruftlessAgentClient", targets: ["CruftlessAgentClient"])
     ],
     targets: [
         .target(
@@ -24,11 +26,35 @@ let package = Package(
                 .swiftLanguageMode(.v6)
             ]
         ),
+        .target(
+            name: "CruftlessAgentProtocol",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "CruftlessAgentClient",
+            dependencies: ["CruftlessAgentProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "CruftlessAgentTests",
+            dependencies: [
+                "CruftlessAgentProtocol",
+                "CruftlessAgentClient"
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
         .testTarget(
             name: "CruftlessCoreTests",
             dependencies: [
                 "CruftlessCore",
-                "CruftlessFixtures"
+                "CruftlessFixtures",
+                "CruftlessAgentClient"
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
