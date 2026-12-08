@@ -52,9 +52,9 @@ struct AgentStagingPolicyTests {
     @Test("An open request refuses another as busy")
     func requestOpen() {
         var snapshot = ready()
-        snapshot.hasOpenAgentRequest = true
+        snapshot.openAgentRequestWait = .expiresInMinutes(12)
         let error = refusal(items([Self.kept.id]), snapshot)
-        #expect(error == .agentRequestOpen)
+        #expect(error == .agentRequestOpen(.expiresInMinutes(12)))
         #expect(error?.isBusy == true)
     }
 

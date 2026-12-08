@@ -18,7 +18,7 @@ struct AgentStagingGateOrderTests {
         snapshot.isSetupPending = true
         snapshot.isUninstallInProgress = true
         snapshot.isDeleting = true
-        snapshot.hasOpenAgentRequest = true
+        snapshot.openAgentRequestWait = .reviewingNow
         snapshot.hasOpenCleanupFlow = true
         snapshot.activeLocations = []
         snapshot.scanFailures[devices.id] = "Unreadable."
@@ -29,8 +29,8 @@ struct AgentStagingGateOrderTests {
         let steps: [Step] = [
             ({ snapshot, _ in snapshot.isSetupPending = false }, .uninstallInProgress),
             ({ snapshot, _ in snapshot.isUninstallInProgress = false }, .deletionInProgress),
-            ({ snapshot, _ in snapshot.isDeleting = false }, .agentRequestOpen),
-            ({ snapshot, _ in snapshot.hasOpenAgentRequest = false }, .cleanupFlowOpen),
+            ({ snapshot, _ in snapshot.isDeleting = false }, .agentRequestOpen(.reviewingNow)),
+            ({ snapshot, _ in snapshot.openAgentRequestWait = nil }, .cleanupFlowOpen),
             ({ snapshot, _ in snapshot.hasOpenCleanupFlow = false }, .unknownLocation(id: "nowhere")),
             ({ _, request in request = AgentStagingRequest(locationId: devices.id, scope: .all) },
              .locationNotActive(title: title)),

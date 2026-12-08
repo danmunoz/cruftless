@@ -75,7 +75,7 @@ struct AgentScanPolicyTests {
     func humanBusy() {
         let flow = decide { $0.hasOpenCleanupFlow = true }
         #expect(flow == .refuse(.cleanupFlowOpen))
-        #expect(decide { $0.hasOpenAgentRequest = true } == .refuse(.agentRequestOpen))
+        #expect(decide { $0.openAgentRequestWait = .running } == .refuse(.agentRequestOpen(.running)))
         if case let .refuse(error) = flow { #expect(error.isBusy) }
         #expect(decide {
             $0.hasOpenCleanupFlow = true

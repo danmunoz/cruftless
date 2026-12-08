@@ -16,18 +16,29 @@ final class AgentRequestCoordinator {
     @ObservationIgnored private let now: () -> Date
     private var slot: AgentRequestSlot
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
+    @ObservationIgnored private var reviewIdleTask: Task<Void, Never>?
     /// Withdraws the screens open for a request when it is cancelled or invalidated under review.
-    @ObservationIgnored var withdrawReview: ((UUID) -> Void)?
+    @ObservationIgnored var withdrawReview: (@MainActor (UUID) -> Void)?
+    /// Closes a request's screens without a notice when an unattended review stages it again.
+    @ObservationIgnored var closeIdleReview: (@MainActor (UUID) -> Void)?
+    /// The request the user opened while a scan of its location was pending, with the screens on show at that click.
+    var deferredApply: AgentDeferredApply<AppRoute>?
+
+    /// The request waiting on a scan to open, or nil when none is.
+    var deferredApplyID: UUID? {
+        deferredApply?.requestID
+    }
 
     init(
         model: AppModel,
         timeToLive: TimeInterval = AgentRequestStateMachine.defaultTimeToLive,
         retention: TimeInterval = AgentRequestStateMachine.defaultRetention,
+        reviewIdleLimit: TimeInterval = AgentRequestStateMachine.defaultReviewIdleLimit,
         now: @escaping () -> Date = Date.init
     ) {
         self.model = model
         self.now = now
-        slot = AgentRequestSlot(timeToLive: timeToLive, retention: retention)
+        slot = AgentRequestSlot(timeToLive: timeToLive, retention: retention, reviewIdleLimit: reviewIdleLimit)
     }
 
     var hasOpenRequest: Bool {
@@ -72,6 +83,48 @@ final class AgentRequestCoordinator {
         return slot.status(of: id, at: now())
     }
 
+    /// When the open request lets another in, for the busy refusal, or nil when none is open.
+    var openRequestWait: AgentRequestWait? {
+        applyDueExpiry()
+        return slot.openRequestWait(at: now())
+    }
+
+    /// Reports the popover opening or closing, which stops or starts the unattended-review timer.
+    func popoverVisibilityChanged(isShown: Bool) {
+        perform(slot.popoverVisibilityChanged(isShown: isShown, at: now()), for: nil)
+    }
+
+    /// The retained request and its state, open or resolved.
+    var current: AgentRequestStatus? {
+        applyDueExpiry()
+        return slot.current(at: now())
+    }
+
+    /// The id of the request the user has open, or nil when none is under review.
+    var reviewingRequestID: UUID? {
+        guard let current, current.state == .reviewing else { return nil }
+        return current.summary.id
+    }
+
+    /// Maps an execution the request carried to its per-item outcome and resolves the request with it.
+    func finishExecution(
+        of id: UUID,
+        _ execution: AgentRequestResult,
+        confirmedIDs: Set<String>,
+        plannedTargets: [DeletionTarget],
+        freeSpace: AgentFreeSpaceChange?
+    ) {
+        guard let status = status(of: id), status.state == .executing else { return }
+        let outcome = AgentOutcomeMapper.map(
+            requestedIDs: status.summary.itemIDs,
+            confirmedIDs: confirmedIDs,
+            plannedTargets: plannedTargets,
+            execution: execution,
+            freeSpace: freeSpace
+        )
+        send(.executionFinished(outcome), to: id)
+    }
+
     /// Withdraws a staged or reviewed request; nil when no retained request has this id.
     func cancel(_ id: UUID) -> Result<AgentRequestStatus, AgentRequestRefusal>? {
         send(.cancel, to: id)
@@ -108,13 +161,26 @@ final class AgentRequestCoordinator {
     private func perform(_ effects: [AgentRequestStateMachine.Effect], for id: UUID?) {
         for effect in effects {
             switch effect {
-            case .cancelExpiry, .resolved:
+            case .cancelExpiry:
                 expiryTask?.cancel()
                 expiryTask = nil
+            case .resolved:
+                expiryTask?.cancel()
+                expiryTask = nil
+                cancelReviewIdleTimer()
+                if let deferred = deferredApplyID, slot.status(of: deferred, at: now())?.state.isOpen != true {
+                    deferredApply = nil
+                }
             case let .scheduleExpiry(date):
                 scheduleExpiry(fireAt: date)
             case .invalidateReview:
                 if let id { withdrawReview?(id) }
+            case let .scheduleReviewIdle(date):
+                scheduleReviewIdleTimer(fireAt: date)
+            case .cancelReviewIdle:
+                cancelReviewIdleTimer()
+            case let .closeIdleReview(requestID):
+                closeIdleReview?(requestID)
             }
         }
     }
@@ -128,5 +194,21 @@ final class AgentRequestCoordinator {
             expiryTask = nil
             perform(slot.expiryTimerFired(at: now()), for: nil)
         }
+    }
+
+    private func scheduleReviewIdleTimer(fireAt date: Date) {
+        reviewIdleTask?.cancel()
+        let delay = max(0, date.timeIntervalSince(now()))
+        reviewIdleTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            reviewIdleTask = nil
+            perform(slot.reviewIdleTimerFired(at: now()), for: nil)
+        }
+    }
+
+    private func cancelReviewIdleTimer() {
+        reviewIdleTask?.cancel()
+        reviewIdleTask = nil
     }
 }

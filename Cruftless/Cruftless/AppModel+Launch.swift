@@ -34,6 +34,8 @@ extension AppModel {
     /// Called every time the popover appears.
     func popoverDidAppear() {
         isNavigating = false
+        isPopoverShown = true
+        agentRequests.popoverVisibilityChanged(isShown: true)
         guard !isUninstalling else { return }
         checkRunningApps()
         startInitialScanIfNeeded(source: .popover)

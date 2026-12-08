@@ -67,6 +67,8 @@ final class CleanupSelectionSession {
     var freeSpaceDelta: FreeSpaceDelta?
     /// Clone families split between this listing's items, from the walk that produced the rows.
     var cloneSharing: CloneSharing?
+    /// The command-line request this selection was opened for, while it is open.
+    var agentRequestID: UUID?
 
     @ObservationIgnored var executionTask: Task<Void, Never>?
 

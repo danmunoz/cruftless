@@ -11,8 +11,8 @@ extension AppModel: @MainActor AgentStagingSnapshot {
         isUninstalling
     }
 
-    public var hasOpenAgentRequest: Bool {
-        agentRequests.hasOpenRequest
+    public var openAgentRequestWait: AgentRequestWait? {
+        agentRequests.openRequestWait
     }
 
     /// Decided by `CleanupFlowActivity` from the navigation path, selection mode and every session's stage.
@@ -62,7 +62,7 @@ extension AppModel: @MainActor AgentStagingSnapshot {
         conditions.hasStartedInitialScan = hasStartedInitialScan
         conditions.isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         conditions.hasOpenCleanupFlow = hasOpenCleanupFlow
-        conditions.hasOpenAgentRequest = hasOpenAgentRequest
+        conditions.openAgentRequestWait = openAgentRequestWait
         conditions.lastFullScanCompletedAt = fullScanRecord.completedAt
         conditions.activeScanScope = scanScheduler.active?.scope
         conditions.pendingScanScope = scanScheduler.pending?.scope

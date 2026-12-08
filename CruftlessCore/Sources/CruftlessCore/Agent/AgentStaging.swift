@@ -6,8 +6,8 @@ public protocol AgentStagingSnapshot {
     var isSetupPending: Bool { get }
     var isUninstallInProgress: Bool { get }
     var isDeleting: Bool { get }
-    /// True while an earlier request is staged, under review or running.
-    var hasOpenAgentRequest: Bool { get }
+    /// When the earlier request that is staged, under review or running lets another in, or nil when none is open.
+    var openAgentRequestWait: AgentRequestWait? { get }
     /// True while a selection or Review is open in the popover or kept for when it reopens.
     var hasOpenCleanupFlow: Bool { get }
     /// The locations the platform selection turns on.

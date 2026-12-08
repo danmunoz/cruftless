@@ -19,7 +19,7 @@ struct DeletionPlanningErrorCopyTests {
 @Suite("Agent staging refusal copy")
 struct AgentStagingRefusalCopyTests {
     private static let staging: [DeletionPlanningError] = [
-        .setupPending, .uninstallInProgress, .agentRequestOpen, .cleanupFlowOpen,
+        .setupPending, .uninstallInProgress, .agentRequestOpen(.expiresInMinutes(3)), .cleanupFlowOpen,
         .unknownLocation(id: "secret-id"), .locationNotActive(title: "Derived Data"), .notScanned(title: "Derived Data"),
         .measuredLastSession(title: "Derived Data"), .scanPending(title: "Derived Data"), .noListing(title: "Derived Data"),
         .selectionNotVerified, .planningFailed(reason: "simctl refused the identifier.")
@@ -38,7 +38,7 @@ struct AgentStagingRefusalCopyTests {
     @Test("Only a running cleanup, an open request and an open flow are busy")
     func busyCases() {
         let busy = (Self.staging + [.deletionInProgress, .nothingToPlan(title: "X")]).filter(\.isBusy)
-        #expect(busy == [.agentRequestOpen, .cleanupFlowOpen, .deletionInProgress])
+        #expect(busy == [.agentRequestOpen(.expiresInMinutes(3)), .cleanupFlowOpen, .deletionInProgress])
     }
 
     @Test("Wrapping keeps a planning refusal and describes any other error")

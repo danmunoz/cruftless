@@ -55,7 +55,7 @@ public struct MainView: View {
         case let .androidTools(child):
             AndroidToolsSetupView(child: child, model: model)
 
-        case let .review(plan):
+        case let .review(plan, agentRequestID):
             ReviewView(
                 plan: plan,
                 backTitle: backTitle(under: route),
@@ -65,10 +65,7 @@ public struct MainView: View {
                 run: model.deletionRun,
                 currentFreeBytes: model.reviewFreeSpaceBytes,
                 isStopRequested: model.isDeletionStopRequested,
-                onConfirm: {
-                    model.recordReviewCompleted()
-                    await model.executeDeletion(plan: plan)
-                },
+                onConfirm: { await model.executeDeletion(plan: plan, agentRequestID: agentRequestID) },
                 onCancel: model.pop,
                 onStop: model.stopDeletionAfterCurrentItem
             )

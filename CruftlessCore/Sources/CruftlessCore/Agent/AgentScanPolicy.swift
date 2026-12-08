@@ -35,7 +35,8 @@ public struct AgentScanConditions: Sendable, Equatable {
     public var isLowPowerMode = false
     /// A selection or Review the user has open, which a rescan would refresh under them.
     public var hasOpenCleanupFlow = false
-    public var hasOpenAgentRequest = false
+    /// When an open command-line request lets another in, or nil when none is open.
+    public var openAgentRequestWait: AgentRequestWait?
     /// When this session last finished a scan of every location.
     public var lastFullScanCompletedAt: Date?
     public var activeScanScope: InvalidationScope?
@@ -73,7 +74,7 @@ public enum AgentScanPolicy {
             return .answerFromCache(scannedAt: scannedAt)
         }
         if conditions.isFullScanInFlight { return .awaitRunningScan }
-        if conditions.hasOpenAgentRequest { return .refuse(.agentRequestOpen) }
+        if let wait = conditions.openAgentRequestWait { return .refuse(.agentRequestOpen(wait)) }
         if conditions.hasOpenCleanupFlow { return .refuse(.cleanupFlowOpen) }
         return .startUserScan
     }

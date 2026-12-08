@@ -10,7 +10,9 @@ struct AgentRequestStateMachineTests {
 
     private static let start = Date(timeIntervalSinceReferenceDate: 1_000_000)
     private static let later = start.addingTimeInterval(30)
-    private static let done = AgentRequestResult.notAttempted(reason: "Another cleanup is already running.")
+    private static let done = AgentRequestOutcome(
+        items: [.init(id: "derivedData-/tmp/App", status: .notAttempted(reason: "Another cleanup is already running."))]
+    )
 
     private static let allEvents: [Event] = [
         .open, .reviewClosed, .executionStarted, .executionFinished(done), .decline, .cancel, .ttlElapsed,

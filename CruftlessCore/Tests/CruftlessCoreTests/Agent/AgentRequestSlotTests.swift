@@ -35,7 +35,7 @@ struct AgentRequestSlotTests {
     func replacement() {
         var slot = slot()
         _ = slot.stage(summary(), at: Self.start)
-        #expect(slot.stage(summary(2), at: Self.start).result == .failure(.agentRequestOpen))
+        #expect(slot.stage(summary(2), at: Self.start).result == .failure(.agentRequestOpen(.expiresInMinutes(1))))
 
         _ = slot.send(.cancel, to: summary().id, at: Self.start)
         #expect(!slot.hasOpenRequest(at: Self.start))

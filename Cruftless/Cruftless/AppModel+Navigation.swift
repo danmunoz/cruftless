@@ -6,11 +6,18 @@ public enum AppRoute: Hashable {
     case detail(TrackedLocation)
     case gradleCacheRisk(location: TrackedLocation, child: ChildEntry)
     case androidTools(ChildEntry)
-    case review(DeletionPlan)
+    /// A whole-location Review; `agentRequestID` names the command-line request it was opened for.
+    case review(DeletionPlan, agentRequestID: UUID? = nil)
     case result(DeletionResult)
     case selectionRisk(location: TrackedLocation, child: ChildEntry)
     case selectionReview(TrackedLocation)
     case selectionResult(TrackedLocation)
+
+    /// The command-line request a whole-location Review was opened for.
+    var agentRequestID: UUID? {
+        if case let .review(_, id) = self { return id }
+        return nil
+    }
 
     var isSelectionFlow: Bool {
         switch self {
@@ -50,12 +57,17 @@ public extension AppModel {
     func endSelectionMode() {
         guard !isDeleting, let id = selectingLocationID else { return }
         selectingLocationID = nil
-        guard let session = cleanupSessions[id], session.stage == .selection else { return }
+        defer { reconcileAgentReview() }
+        guard let session = cleanupSessions[id] else { return }
+        releaseAgentRequest(from: session)
+        guard session.stage == .selection else { return }
         session.selection.clear()
         session.notice = nil
     }
 
     func popoverDidDisappear() {
+        isPopoverShown = false
+        defer { agentRequests.popoverVisibilityChanged(isShown: false) }
         cancelAndroidPreparation()
         cancelPreparation()
         guard navigationPath.contains(where: \.isSelectionFlow) || selectingLocationID != nil else {
@@ -183,7 +195,7 @@ public extension AppModel {
         preparingLocationId = nil
     }
 
-    func openReview(for plan: DeletionPlan) {
+    func openReview(for plan: DeletionPlan, agentRequestID: UUID? = nil) {
         guard !plan.isEmpty else {
             reportPlanFailure("Nothing left to delete there.")
             return
@@ -194,7 +206,7 @@ public extension AppModel {
         // Hides the estimate when capacity is unavailable.
         let capacity = VolumeCapacity.query()
         reviewFreeSpaceBytes = capacity.totalBytes > 0 ? capacity.freeBytes : nil
-        pushing { push(.review(plan)) }
+        pushing { push(.review(plan, agentRequestID: agentRequestID)) }
     }
 
     func pop() {
@@ -231,5 +243,6 @@ public extension AppModel {
         } completion: { [self] in
             isNavigating = false
         }
+        reconcileAgentReview()
     }
 }

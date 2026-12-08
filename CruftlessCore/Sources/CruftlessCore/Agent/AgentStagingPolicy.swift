@@ -24,11 +24,11 @@ public enum AgentStagingPolicy {
         if snapshot.isSetupPending { throw .setupPending }
         if snapshot.isUninstallInProgress { throw .uninstallInProgress }
         if snapshot.isDeleting { throw .deletionInProgress }
-        if snapshot.hasOpenAgentRequest { throw .agentRequestOpen }
+        if let wait = snapshot.openAgentRequestWait { throw .agentRequestOpen(wait) }
         if snapshot.hasOpenCleanupFlow { throw .cleanupFlowOpen }
     }
 
-    private static func activeLocation(
+    static func activeLocation(
         _ id: String,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> TrackedLocation {
@@ -42,7 +42,7 @@ public enum AgentStagingPolicy {
     }
 
     /// A row this session measured, with no access need, read failure or pending scan.
-    private static func measuredEntry(
+    static func measuredEntry(
         for location: TrackedLocation,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> InventoryEntry {
@@ -59,7 +59,7 @@ public enum AgentStagingPolicy {
     }
 
     /// The scan's listing for a location that has one, or nil for a location without a drill-down.
-    private static func currentListing(
+    static func currentListing(
         for location: TrackedLocation,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> DrillDownContent? {

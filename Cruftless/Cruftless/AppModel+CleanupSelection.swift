@@ -10,7 +10,8 @@ extension AppModel {
         return session
     }
 
-    func synchronizeSelectionSession(_ session: CleanupSelectionSession) {
+    /// Brings a session up to date with the scan's listing; without `startsScan`, a missing listing is left missing.
+    func synchronizeSelectionSession(_ session: CleanupSelectionSession, startsScan: Bool = true) {
         let location = session.location
         let policyChanged = session.policyGeneration != settings.platformGeneration
         if policyChanged {
@@ -51,7 +52,7 @@ extension AppModel {
                     ?? "Cruftless needs a completed scan of this location before it can review a selection.",
                 isRefreshing: false
             )
-            if scanFailures[location.id] == nil, !session.isRefreshing {
+            if startsScan, scanFailures[location.id] == nil, !session.isRefreshing {
                 session.isRefreshing = true
                 if hasStartedInitialScan {
                     rescan(locationIds: [location.id])
@@ -193,6 +194,11 @@ extension AppModel {
             session.notice = "Another cleanup is already running. Wait for it to finish before starting this one."
             return
         }
+        if let requestID = session.agentRequestID, let notice = agentConfirmRefusal(for: requestID) {
+            dismissAgentScreens(for: requestID)
+            reportPlanFailure(notice)
+            return
+        }
         guard case .review = session.stage,
               let plan = session.reviewPlan,
               session.isReady, !session.isRefreshing,
@@ -210,9 +216,18 @@ extension AppModel {
         isDeleting = true
         settings.isDeletionExecuting = true
         session.stage = .executing
+        let requestID = session.agentRequestID
+        let confirmedIDs = session.selection.selectedIDs
+        if let requestID { agentRequests.send(.executionStarted, to: requestID) }
         session.executionTask = Task { [weak self, weak session] in
             guard let self, let session else { return }
-            await executeDeletion(plan: plan, cleanupSessionID: session.location.id, alreadyAdmitted: true)
+            await executeDeletion(
+                plan: plan,
+                cleanupSessionID: session.location.id,
+                alreadyAdmitted: true,
+                agentRequestID: requestID,
+                confirmedItemIDs: confirmedIDs
+            )
             session.executionTask = nil
         }
     }
@@ -225,12 +240,14 @@ extension AppModel {
         session.freeSpaceDelta = nil
         session.selection.clear()
         session.notice = nil
+        session.agentRequestID = nil
         if isSelecting(in: session.location) { selectingLocationID = nil }
         if navigationPath.contains(.detail(session.location)) {
             returnToSelection(session)
         } else {
             popToRoot()
         }
+        reconcileAgentReview()
     }
 
     private func planCleanupRows(_ rows: [CleanupSelectionRow], in session: CleanupSelectionSession) {
@@ -283,5 +300,6 @@ extension AppModel {
                 )
             }
         }
+        resumeDeferredAgentApply(affectedLocationIDs: affectedLocationIDs)
     }
 }

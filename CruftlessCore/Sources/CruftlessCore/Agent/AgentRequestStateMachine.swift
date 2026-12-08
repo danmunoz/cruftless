@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a reviewed request's execution ended.
+/// How a reviewed request's execution ended, before `AgentOutcomeMapper` maps it to requested items.
 public enum AgentRequestResult: Sendable, Equatable {
     /// The executor ran the plan and reported per item.
     case ran(DeletionResult)
@@ -54,6 +54,11 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
         60 * 60
     }
 
+    /// How long a request may stay under review while the popover is closed before it is staged again.
+    public static var defaultReviewIdleLimit: TimeInterval {
+        15 * 60
+    }
+
     public enum State: Sendable, Equatable {
         /// Waiting for the user to open it; the only state the time to live applies to.
         case staged
@@ -61,7 +66,8 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
         case reviewing
         /// The user pressed Delete and the executor runs it.
         case executing
-        case finished(AgentRequestResult)
+        /// Execution ended; the outcome is reported per requested item.
+        case finished(AgentRequestOutcome)
         case declined
         case expired
         case cancelled
@@ -84,7 +90,7 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
         case reviewClosed
         /// The user pressed Delete on the request's Review.
         case executionStarted
-        case executionFinished(AgentRequestResult)
+        case executionFinished(AgentRequestOutcome)
         /// The user declined the request on its screens.
         case decline
         /// The requester withdrew the request.
@@ -104,6 +110,12 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
         case invalidateReview
         /// The request reached its final state, so waiting requesters can be answered.
         case resolved
+        /// Start the unattended-review timer so it fires at the given time.
+        case scheduleReviewIdle(fireAt: Date)
+        /// Stop the unattended-review timer.
+        case cancelReviewIdle
+        /// Close the request's screens quietly: it went back to staged after an unattended review.
+        case closeIdleReview(requestID: UUID)
     }
 
     public private(set) var state: State = .staged
@@ -112,6 +124,8 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
     public private(set) var expiresAt: Date
     /// When the request reached its final state, or nil while it is open.
     public private(set) var resolvedAt: Date?
+    /// When the user last opened the request's screens, or nil while it is not under review.
+    public private(set) var reviewingSince: Date?
     public let timeToLive: TimeInterval
     public let retention: TimeInterval
 
@@ -151,6 +165,7 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
         switch event {
         case .open:
             state = .reviewing
+            reviewingSince = now
             return [.cancelExpiry]
         case .cancel:
             return resolve(.cancelled, at: now, effects: [.cancelExpiry])
@@ -170,10 +185,12 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
             return []
         case .reviewClosed:
             state = .staged
+            reviewingSince = nil
             expiresAt = now.addingTimeInterval(timeToLive)
             return [.scheduleExpiry(fireAt: expiresAt)]
         case .executionStarted:
             state = .executing
+            reviewingSince = nil
             return []
         case .decline:
             return resolve(.declined, at: now, effects: [])
@@ -200,6 +217,7 @@ public struct AgentRequestStateMachine: Sendable, Equatable {
     private mutating func resolve(_ final: State, at now: Date, effects: [Effect]) -> [Effect] {
         state = final
         resolvedAt = now
+        reviewingSince = nil
         return effects + [.resolved]
     }
 }

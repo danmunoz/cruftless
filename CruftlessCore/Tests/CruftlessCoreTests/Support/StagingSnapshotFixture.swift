@@ -6,7 +6,7 @@ struct StagingSnapshotFixture: AgentStagingSnapshot {
     var isSetupPending = false
     var isUninstallInProgress = false
     var isDeleting = false
-    var hasOpenAgentRequest = false
+    var openAgentRequestWait: AgentRequestWait?
     var hasOpenCleanupFlow = false
     var activeLocations: [TrackedLocation] = LocationCatalog.all
     var inventory: Inventory?

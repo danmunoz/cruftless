@@ -64,8 +64,8 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
     case setupPending
     /// The app is removing its own data.
     case uninstallInProgress
-    /// A cleanup request from the command line is still staged, under review or running.
-    case agentRequestOpen
+    /// A cleanup request from the command line is still staged, under review or running, with when it lets another in.
+    case agentRequestOpen(AgentRequestWait)
     /// A selection or Review is open in the popover, or kept for when it reopens.
     case cleanupFlowOpen
     /// The requested location id is not a tracked location; `id` is for the requester, never the copy.
@@ -170,8 +170,8 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
             "Cruftless hasn't finished setup. Open Cruftless once to finish it, then try again."
         case .uninstallInProgress:
             "Cruftless is removing its own data and takes no cleanup requests."
-        case .agentRequestOpen:
-            "Another cleanup request is waiting in Cruftless. Try again once it is resolved."
+        case let .agentRequestOpen(wait):
+            wait.copy
         case .cleanupFlowOpen:
             "A cleanup is being selected or reviewed in Cruftless. Try again once it is finished or closed."
         case .unknownLocation:
