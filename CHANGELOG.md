@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Rows and the header total show the space clearing each location would
+  free, counting blocks shared between APFS clones once, and rows sort by it.
+  A folder full of clones of files elsewhere still shows, and can still be
+  cleared, even when clearing it frees little.
+- The header total reads "about": clone sharing makes it approximate, and the
+  info note says why.
+- Result leads with the change in free space it measured, or says the figure
+  is an estimate when a target lives on another volume.
+
+### Fixed
+
+- Deleting retained Xcode test simulators waits once for their space instead
+  of once per simulator, so clearing a dozen clones no longer takes most of an
+  hour, and the list no longer shows them at many times the space they free.
+
 ## [1.6.0]
 
 ### Added
