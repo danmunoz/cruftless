@@ -43,6 +43,7 @@ extension AppModel {
         }
 
         pushing { navigationPath.removeAll(where: shouldRemoveRouteAfterPlatformChange) }
+        endSelectionMode()
 
         Task {
             await scanEngine.invalidate(generation: catalog.generation)
