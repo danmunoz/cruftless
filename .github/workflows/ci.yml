@@ -43,6 +43,9 @@ jobs:
           swiftlint version
           swiftlint --strict
 
+      - name: Check agent target dependencies
+        run: bash scripts/ci/check-agent-target-deps.sh
+
       - name: Test core package
         run: swift test --package-path CruftlessCore
 
