@@ -12,7 +12,7 @@ struct InventorySnapshotTests {
     )
 
     private func inventory(entries: [InventoryEntry], scannedAt: Date = Date(timeIntervalSince1970: 1_000_000)) -> Inventory {
-        Inventory(entries: entries, capacity: capacity, scannedAt: scannedAt, sizesAreUpperBound: true)
+        Inventory(entries: entries, capacity: capacity, scannedAt: scannedAt)
     }
 
     private func sizedEntry(
@@ -45,7 +45,6 @@ struct InventorySnapshotTests {
         #expect(entry.roots.map(\.allocatedBytes) == [4_096])
         #expect(entry.rootURLs.map { $0.path(percentEncoded: false) } == ["/tmp/derived"])
         #expect(restored.scannedAt == original.scannedAt)
-        #expect(restored.sizesAreUpperBound)
     }
 
     @Test("Explicit cleanup subtotal cannot exceed the displayed measured footprint")

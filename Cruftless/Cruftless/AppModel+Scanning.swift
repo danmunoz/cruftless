@@ -35,7 +35,6 @@ extension AppModel {
                 entries: inventory.entries.filter { catalog.ids.contains($0.id) },
                 capacity: inventory.capacity,
                 scannedAt: inventory.scannedAt,
-                sizesAreUpperBound: inventory.sizesAreUpperBound,
                 optInReclaimableBytes: retainsGradleCleanableBytes
                     ? inventory.optInReclaimableBytes
                     : 0

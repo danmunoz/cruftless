@@ -10,7 +10,7 @@ public struct ListView: View {
     @Bindable public var model: AppModel
     public let onOpenSettings: () -> Void
 
-    @State private var showsUpperBoundNote = false
+    @State private var showsSizingNote = false
     @State private var copiedLocationId: String?
     @State private var copiedResetTask: Task<Void, Never>?
 
@@ -35,6 +35,10 @@ public struct ListView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 // The running total is shown only when there is no inventory to show instead: a first ever scan, climbing from nothing.
                 if let hero = heroBytes {
+                    Text("about")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+
                     Text(ByteFormatter.format(hero))
                         .font(.system(size: 28, weight: .semibold))
                         .tracking(-0.5)
@@ -45,19 +49,17 @@ public struct ListView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
 
-                    if model.inventory?.sizesAreUpperBound == true {
-                        Button {
-                            showsUpperBoundNote.toggle()
-                        } label: {
-                            Image(systemName: showsUpperBoundNote ? "info.circle.fill" : "info.circle")
-                                .font(.system(size: 11))
-                                .foregroundStyle(showsUpperBoundNote ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
-                                .contentShape(.circle)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Why this is an upper bound")
-                        .accessibilityLabel("Why this is an upper bound")
+                    Button {
+                        showsSizingNote.toggle()
+                    } label: {
+                        Image(systemName: showsSizingNote ? "info.circle.fill" : "info.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(showsSizingNote ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                            .contentShape(.circle)
                     }
+                    .buttonStyle(.plain)
+                    .help("How these sizes are measured")
+                    .accessibilityLabel("How these sizes are measured")
                 } else {
                     Text("Cruftless")
                         .font(.system(size: 20, weight: .semibold))
@@ -69,10 +71,11 @@ public struct ListView: View {
             }
             .animation(.snappy, value: heroBytes)
 
-            if showsUpperBoundNote, model.inventory?.sizesAreUpperBound == true {
+            if showsSizingNote, heroBytes != nil {
                 Text(
-                    "Upper bound. Sizes are APFS-allocated and hardlink-deduplicated, but cloned "
-                        + "blocks are counted once per file, so the space actually freed may be lower."
+                    "Approximate. Each row is what clearing that location would free: allocated space, with "
+                        + "hardlinks and clones inside the location counted once. Compressed clones count once per "
+                        + "copy and clones shared with another location are left out, so the space freed can differ either way."
                 )
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -90,7 +93,7 @@ public struct ListView: View {
         .padding(.top, 14)
         .padding(.horizontal, PopoverMetrics.bandInset)
         .padding(.bottom, 10)
-        .animation(.snappy(duration: 0.2), value: showsUpperBoundNote)
+        .animation(.snappy(duration: 0.2), value: showsSizingNote)
     }
 
     @ViewBuilder

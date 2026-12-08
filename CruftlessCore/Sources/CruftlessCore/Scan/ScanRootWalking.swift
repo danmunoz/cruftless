@@ -36,6 +36,8 @@ extension ScanEngine {
     /// What walking one location's roots produced.
     struct RootsWalk {
         var totalAllocated: Int64 = 0
+        /// What deleting every root together would free, with clone families completed across roots.
+        var totalFreeable: Int64 = 0
         var newestMtime: Date?
         var rootSizes: [RootSize] = []
         /// Resolved root path -> every path measured under it -> its size.
@@ -53,6 +55,7 @@ extension ScanEngine {
         recordingDepth: Int = 1
     ) -> RootsWalk {
         var walk = RootsWalk()
+        var clones = SizeAccumulator()
 
         for root in roots {
             let breakdown = DirectoryWalker.walkWithChildren(
@@ -63,7 +66,12 @@ extension ScanEngine {
             let result = breakdown.total
 
             walk.totalAllocated += result.allocatedBytes
-            walk.rootSizes.append(rootSize(root, bytes: result.allocatedBytes, location: location))
+            if let accumulator = breakdown.accumulator {
+                clones.merge(accumulator)
+            } else {
+                clones.add(result)
+            }
+            walk.rootSizes.append(rootSize(root, result: result, location: location))
             walk.breakdowns[ProtectedPaths.normalize(root)] = breakdown.sizes
 
             if result.unreadableDirectoryCount > 0 || result.skippedMountCount > 0, walk.incomplete == nil {
@@ -83,16 +91,21 @@ extension ScanEngine {
             }
         }
 
+        walk.totalFreeable = clones.result().exclusiveBytes
         return walk
     }
 
-    private static func rootSize(_ root: URL, bytes: Int64, location: TrackedLocation) -> RootSize {
-        guard location.platform == .android else { return RootSize(url: root, allocatedBytes: bytes) }
+    private static func rootSize(_ root: URL, result: SizeResult, location: TrackedLocation) -> RootSize {
+        let bytes = result.allocatedBytes
+        guard location.platform == .android else {
+            return RootSize(url: root, allocatedBytes: bytes, freeableBytes: result.exclusiveBytes)
+        }
         var rootStat = stat()
         let volume = lstat(ProtectedPaths.normalize(root), &rootStat) == 0 ? String(rootStat.st_dev) : nil
         return RootSize(
             url: root,
             allocatedBytes: bytes,
+            freeableBytes: result.exclusiveBytes,
             source: RootResolver.androidRootSource(locationID: location.id, root: root),
             volumeIdentifier: volume,
             layout: RootResolver.androidRootLayout(locationID: location.id, root: root)

@@ -7,9 +7,17 @@ public struct ChildBreakdown: Sendable {
 
     public let sizes: [String: SizeResult]
 
+    /// The root's clone tally, so a location can complete clone families that span its roots.
+    let accumulator: SizeAccumulator?
+
     public init(total: SizeResult, sizes: [String: SizeResult]) {
+        self.init(total: total, sizes: sizes, accumulator: nil)
+    }
+
+    init(total: SizeResult, sizes: [String: SizeResult], accumulator: SizeAccumulator?) {
         self.total = total
         self.sizes = sizes
+        self.accumulator = accumulator
     }
 
     public static let empty = ChildBreakdown(total: .zero, sizes: [:])
@@ -36,9 +44,14 @@ public enum DirectoryWalker: Sendable {
         inodeSet: InodeSet,
         ignoringEntriesCreatedAfter cutoff: Date? = nil
     ) -> SizeResult {
+        walkAccumulating(url: url, inodeSet: inodeSet, cutoff: cutoff).result()
+    }
+
+    /// Walks a tree and keeps its open clone families, so a caller can merge it with sibling trees.
+    static func walkAccumulating(url: URL, inodeSet: InodeSet, cutoff: Date? = nil) -> SizeAccumulator {
         var accumulator = SizeAccumulator()
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-        guard let root = DirectoryEntryReader.entry(atPath: path) else { return .zero }
+        guard let root = DirectoryEntryReader.entry(atPath: path) else { return accumulator }
         walkInternal(
             entry: root,
             path: path,
@@ -47,7 +60,7 @@ public enum DirectoryWalker: Sendable {
             cutoff: cutoff,
             rootDevice: root.device
         )
-        return accumulator.result()
+        return accumulator
     }
 
     public static func walkWithChildren(
@@ -60,8 +73,9 @@ public enum DirectoryWalker: Sendable {
 
         // A bundle is one thing, not a tree to be broken apart.
         guard root.kind == .directory, !AtomicBundles.isAtomicBundle(url) else {
-            let total = walk(url: url, inodeSet: inodeSet)
-            return ChildBreakdown(total: total, sizes: [path: total])
+            let accumulator = walkAccumulating(url: url, inodeSet: inodeSet)
+            let total = accumulator.result()
+            return ChildBreakdown(total: total, sizes: [path: total], accumulator: accumulator)
         }
 
         var sizes: [String: SizeResult] = [:]
@@ -82,7 +96,7 @@ public enum DirectoryWalker: Sendable {
             total.addUnreadableDirectory(path: path)
         }
 
-        return ChildBreakdown(total: total.result(), sizes: sizes)
+        return ChildBreakdown(total: total.result(), sizes: sizes, accumulator: total)
     }
 
     private static func recordedWalk(

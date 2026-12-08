@@ -22,13 +22,14 @@ struct DrillDownScanContext: Sendable {
 extension ScanEngine {
     /// `nonisolated`, so the scan can build the same table off the actor while it still has the breakdowns in hand.
     nonisolated static func immediateChildSizes(
-        in byRoot: [String: [String: SizeResult]]
+        in byRoot: [String: [String: SizeResult]],
+        measuring bytes: KeyPath<SizeResult, Int64> = \.allocatedBytes
     ) -> [String: Int64] {
         var flattened: [String: Int64] = [:]
         for (rootPath, measured) in byRoot {
             for (measuredPath, size) in measured {
                 guard (measuredPath as NSString).deletingLastPathComponent == rootPath else { continue }
-                flattened[(measuredPath as NSString).lastPathComponent, default: 0] += size.allocatedBytes
+                flattened[(measuredPath as NSString).lastPathComponent, default: 0] += size[keyPath: bytes]
             }
         }
         return flattened
@@ -96,7 +97,8 @@ extension ScanEngine {
                     eligibleCleanupBytes: location.id == LocationCatalog.xctestDevices.id
                         ? eligibleTestDeviceBytes(contents, protectedPaths: simulatorContext.protectedPaths)
                         : nil,
-                    accessNeed: need
+                    accessNeed: need,
+                    freeableBytes: walked.totalFreeable
                 ),
                 failure: issues.isEmpty ? nil : issues.joined(separator: " "),
                 childBreakdowns: walked.breakdowns,

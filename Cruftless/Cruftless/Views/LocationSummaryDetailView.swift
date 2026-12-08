@@ -30,7 +30,7 @@ struct LocationSummaryDetailView: View {
         if entry.isUnavailable {
             return DetailSummary(bytes: nil, count: nil, unit: .folder)
         }
-        return DetailSummary(bytes: entry.reclaimableBytes, count: entry.roots.count, unit: .folder)
+        return DetailSummary(bytes: entry.freeableBytes, count: entry.roots.count, unit: .folder)
     }
 
     /// The consequence past its first sentence, which the strip already shows.
@@ -117,7 +117,7 @@ struct LocationSummaryDetailView: View {
 
             Spacer(minLength: 8)
 
-            Text(ByteFormatter.format(root.allocatedBytes))
+            Text(ByteFormatter.format(root.freeableBytes))
                 .font(.system(size: 13))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)

@@ -102,7 +102,7 @@ public struct WelcomeScanSummary: Sendable, Hashable {
             rows: shown.map(row(for:)),
             remainder: folded.isEmpty
                 ? nil
-                : Remainder(count: folded.count, bytes: folded.reduce(0) { $0 + $1.reclaimableBytes }),
+                : Remainder(count: folded.count, bytes: folded.reduce(0) { $0 + $1.freeableBytes }),
             accessNote: noteText(for: needs),
             accessActionTitle: needs.isEmpty ? nil : actionTitle(for: needs)
         )
@@ -142,7 +142,7 @@ public struct WelcomeScanSummary: Sendable, Hashable {
         } else if entry.isUnavailable {
             .note("Unavailable")
         } else {
-            .size(entry.reclaimableBytes)
+            .size(entry.freeableBytes)
         }
         return Row(id: entry.id, title: entry.location.title, detail: detail, isFlagged: entry.location.tier.isFlagged)
     }

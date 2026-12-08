@@ -5,7 +5,6 @@ public struct Inventory: Sendable, Hashable {
     public let entries: [InventoryEntry]
     public let capacity: VolumeCapacity
     public let scannedAt: Date
-    public let sizesAreUpperBound: Bool
     /// Bytes in recognized Gradle cache children that need per-attempt risk acceptance.
     public let optInReclaimableBytes: Int64
 
@@ -13,36 +12,42 @@ public struct Inventory: Sendable, Hashable {
         entries.reduce(0) { $0 + $1.reclaimableBytes }
     }
 
-    /// Cleanable bytes include ordinary deletion targets and the explicitly reviewed Gradle cache subset.
+    /// The header total: freeable bytes of every cleanup target plus the explicitly reviewed Gradle cache subset.
     public var cleanableBytes: Int64 {
-        reclaimableBytes + optInReclaimableBytes
+        freeableBytes + optInReclaimableBytes
     }
 
-    /// Total reclaimable bytes across the `regen`, `judgment` and `irreversible` entries.
+    /// Allocated bytes across the `regen`, `judgment` and `irreversible` entries.
     public var reclaimableBytes: Int64 {
         entries.reduce(0) { $0 + $1.eligibleCleanupBytes }
+    }
+
+    /// Clone-aware bytes those entries would free, location by location.
+    public var freeableBytes: Int64 {
+        entries.reduce(0) { $0 + $1.eligibleFreeableBytes }
     }
 
     public init(
         entries: [InventoryEntry],
         capacity: VolumeCapacity,
         scannedAt: Date = Date(),
-        sizesAreUpperBound: Bool = true,
         optInReclaimableBytes: Int64 = 0
     ) {
         self.entries = Self.displaySorted(entries)
         self.capacity = capacity
         self.scannedAt = scannedAt
-        self.sizesAreUpperBound = sizesAreUpperBound
         self.optInReclaimableBytes = max(0, optInReclaimableBytes)
     }
 
-    /// Sorts by bytes, catalog order, title, then ID.
+    /// Sorts by the freeable size a row shows, then allocated bytes, catalog order, title, and ID.
     static func displaySorted(_ entries: [InventoryEntry]) -> [InventoryEntry] {
         let catalogOrder = Dictionary(
             uniqueKeysWithValues: LocationCatalog.all.enumerated().map { ($0.element.id, $0.offset) }
         )
         return entries.sorted { lhs, rhs in
+            if lhs.freeableBytes != rhs.freeableBytes {
+                return lhs.freeableBytes > rhs.freeableBytes
+            }
             if lhs.reclaimableBytes != rhs.reclaimableBytes {
                 return lhs.reclaimableBytes > rhs.reclaimableBytes
             }
@@ -56,7 +61,7 @@ public struct Inventory: Sendable, Hashable {
         }
     }
 
-    /// Rows that show a size: sized entries above 0 B, in display order.
+    /// Rows that hold data: sized entries above 0 B allocated, in display order, even when little of it is freeable.
     public var sizedRows: [InventoryEntry] {
         entries.filter { entry in
             if case .sized = entry { return entry.reclaimableBytes > 0 }
@@ -64,7 +69,7 @@ public struct Inventory: Sendable, Hashable {
         }
     }
 
-    /// Rows with nothing to show, in display order: entries measured at 0 B, then unavailable entries.
+    /// Rows with nothing on disk, in display order: entries measured at 0 B allocated, then unavailable entries.
     public var zeroOrUnavailableRows: [InventoryEntry] {
         let zeros = entries.filter { entry in
             if case .sized = entry { return entry.reclaimableBytes == 0 }
