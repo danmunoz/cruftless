@@ -27,22 +27,23 @@ struct FreeableEstimateTests {
         .simulatorDelete(udid: id, name: id, isBooted: false, consequence: "", reclaimableBytes: allocated)
     }
 
-    @Test("The shared line is the row minus its items, shown only when it is worth a line")
+    @Test("Without a clone table the combined line is the row minus its items, shown only when it is worth a line")
     func sharedLineThreshold() {
         let items = [Self.size(8 * Self.gigabyte, Self.gigabyte), Self.size(2 * Self.gigabyte)]
 
         let shared = DetailSizeBreakdown(items: items, locationFreeableBytes: 6 * Self.gigabyte)
         #expect(shared.itemsBytes == 3 * Self.gigabyte)
-        #expect(shared.sharedBetweenItemsBytes == 3 * Self.gigabyte)
-        #expect(shared.showsSharedLine)
+        #expect(shared.sharedOrUnlistedBytes == 3 * Self.gigabyte)
+        #expect(shared.showsSharedOrUnlistedLine)
+        #expect(!shared.showsSharedLine)
 
         let rounding = DetailSizeBreakdown(items: items, locationFreeableBytes: 3 * Self.gigabyte + 999_999)
-        #expect(!rounding.showsSharedLine)
-        #expect(rounding.sharedBetweenItemsBytes == 0)
+        #expect(!rounding.showsSharedOrUnlistedLine)
+        #expect(rounding.sharedOrUnlistedBytes == 0)
 
         let restored = DetailSizeBreakdown(items: items, locationFreeableBytes: nil)
         #expect(restored.totalBytes == 3 * Self.gigabyte)
-        #expect(!restored.showsSharedLine)
+        #expect(!restored.showsSharedOrUnlistedLine)
     }
 
     @Test("Items freeing more than the row never show a negative shared line")
@@ -155,7 +156,7 @@ struct FreeableEstimateTests {
         ]
         var selection = CleanupSelection()
         selection.selectEligible(in: items)
-        #expect(selection.resolution(in: items).estimatedBytes == 6_000)
+        #expect(selection.resolution(in: items).freeableBytes == 6_000)
 
         let missing = "/tmp/estimate/gone.xcodeproj"
         let orphaned = [

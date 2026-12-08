@@ -10,6 +10,8 @@ public struct CleanupSelectionItem: Sendable, Hashable, Identifiable {
     public let groupID: String?
     public let isSelectable: Bool
     public let disabledReason: String?
+    /// The path the scan recorded this item under, which its location's `CloneSharing` is keyed by.
+    public let sharingKey: String?
 
     public init(
         id: String,
@@ -17,7 +19,8 @@ public struct CleanupSelectionItem: Sendable, Hashable, Identifiable {
         freeableBytes: Int64? = nil,
         groupID: String? = nil,
         isSelectable: Bool,
-        disabledReason: String? = nil
+        disabledReason: String? = nil,
+        sharingKey: String? = nil
     ) {
         self.id = id
         self.reclaimableBytes = max(0, reclaimableBytes)
@@ -25,6 +28,7 @@ public struct CleanupSelectionItem: Sendable, Hashable, Identifiable {
         self.groupID = groupID
         self.isSelectable = isSelectable
         self.disabledReason = disabledReason
+        self.sharingKey = sharingKey
     }
 
     public var size: ItemSize {
@@ -77,9 +81,12 @@ public struct CleanupSelection: Sendable, Equatable {
         selectedIDs.removeAll()
     }
 
-    public func resolution(in items: [CleanupSelectionItem]) -> CleanupSelectionResolution {
+    /// The selection's count, what it frees together, and any selected ids that no longer resolve.
+    ///
+    /// - Parameter sharing: The location's clone table; with it, clones shared among the selected items count once.
+    public func resolution(in items: [CleanupSelectionItem], sharing: CloneSharing? = nil) -> CleanupSelectionResolution {
         let grouped = Dictionary(grouping: items, by: \.id)
-        var bytes: Int64 = 0
+        var selected: [CleanupSelectionItem] = []
         var invalid: Set<String> = []
         for id in selectedIDs {
             guard let matches = grouped[id], matches.count == 1,
@@ -88,21 +95,40 @@ public struct CleanupSelection: Sendable, Equatable {
                 invalid.insert(id)
                 continue
             }
-            bytes += item.freeableBytes
+            selected.append(item)
         }
         return CleanupSelectionResolution(
             selectedCount: selectedIDs.count,
-            estimatedBytes: bytes,
+            freeable: Self.freeableTotal(of: selected, sharing: sharing),
             invalidIDs: invalid
         )
+    }
+
+    private static func freeableTotal(of items: [CleanupSelectionItem], sharing: CloneSharing?) -> FreeableTotal {
+        let keyed = items.compactMap { item in
+            item.sharingKey.map { CloneSharing.Item(key: $0, freeableBytes: item.freeableBytes) }
+        }
+        guard let sharing, keyed.count == items.count else { return .sum(items.map(\.freeableBytes)) }
+        // Sorted so the same selection asks the table the same question whatever order the set yields.
+        return sharing.freeableBytes(of: keyed.sorted { $0.key < $1.key })
     }
 }
 
 public struct CleanupSelectionResolution: Sendable, Equatable {
     public let selectedCount: Int
-    /// The selected items' own freeable sizes added up: an estimate, low where clones are shared only among them.
-    public let estimatedBytes: Int64
+    /// What the selected items free together, exact when the location's clone table could count it.
+    public let freeable: FreeableTotal
     public let invalidIDs: Set<String>
+
+    public init(selectedCount: Int, freeable: FreeableTotal, invalidIDs: Set<String>) {
+        self.selectedCount = selectedCount
+        self.freeable = freeable
+        self.invalidIDs = invalidIDs
+    }
+
+    public var freeableBytes: Int64 {
+        freeable.bytes
+    }
 
     public var isValid: Bool { selectedCount > 0 && invalidIDs.isEmpty }
 }

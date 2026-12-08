@@ -33,8 +33,30 @@
         )
 
         /// A selection plan whose Review total is the items' own freeable sizes added up.
-        static func selectionPlan(_ targets: [DeletionTarget], freeableBytesByTargetID: [String: Int64]) -> DeletionPlan {
-            .plannedBatch(targets, freeableBytesByTargetID: freeableBytesByTargetID)
+        static func selectionPlan(
+            _ targets: [DeletionTarget],
+            freeableBytesByTargetID: [String: Int64],
+            isCapped: Bool = false
+        ) -> DeletionPlan {
+            .plannedBatch(
+                targets,
+                freeableBasis: isCapped ? .cappedItemSum : .itemSum,
+                freeableBytesByTargetID: freeableBytesByTargetID
+            )
+        }
+
+        /// A selection plan whose Review total counts the clones shared among its items once.
+        static func exactSelectionPlan(
+            _ targets: [DeletionTarget],
+            freeableBytes: Int64,
+            freeableBytesByTargetID: [String: Int64]
+        ) -> DeletionPlan {
+            .plannedBatch(
+                targets,
+                estimatedFreeableBytes: freeableBytes,
+                freeableBasis: .exact,
+                freeableBytesByTargetID: freeableBytesByTargetID
+            )
         }
 
         /// A whole-location plan whose Review shows the clone-aware estimate beside allocated targets.

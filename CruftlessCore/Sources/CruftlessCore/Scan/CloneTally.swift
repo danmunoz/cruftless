@@ -23,8 +23,27 @@ struct CloneTally {
         var sharedBytes: Int64
     }
 
+    /// A family still missing members, as one subtree saw it.
+    struct OpenMember {
+        let key: CloneFamilyKey
+        let found: UInt32
+        let memberCount: UInt32
+        let sharedBytes: Int64
+    }
+
     private(set) var completedSharedBytes: Int64 = 0
     private var openFamilies: [CloneFamilyKey: OpenFamily] = [:]
+
+    /// Families with members outside the tree measured so far.
+    var openMembers: [OpenMember] {
+        openFamilies.map { key, family in
+            OpenMember(key: key, found: family.found, memberCount: family.memberCount, sharedBytes: family.sharedBytes)
+        }
+    }
+
+    func isOpen(_ key: CloneFamilyKey) -> Bool {
+        openFamilies[key] != nil
+    }
 
     mutating func record(_ member: CloneFamilyMember) {
         add(member.key, OpenFamily(found: 1, memberCount: member.memberCount, sharedBytes: member.sharedBytes))

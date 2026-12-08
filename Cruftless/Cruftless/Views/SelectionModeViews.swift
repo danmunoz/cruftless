@@ -194,7 +194,7 @@ private struct SelectionCheckboxRow: View {
     }
 }
 
-/// The selection count, its estimate and Review Selection, shown in the Detail footer during selection mode.
+/// The selection count, what it frees and Review Selection, shown in the Detail footer during selection mode.
 struct SelectionModeSummary: View {
     let model: AppModel
     let session: CleanupSelectionSession
@@ -208,12 +208,12 @@ struct SelectionModeSummary: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(resolution.selectedCount) selected")
                     .font(.system(size: 12, weight: .medium))
-                Text("about \(ByteFormatter.format(resolution.estimatedBytes))")
+                Text(EstimateCopy.amount(resolution.freeableBytes, isExact: resolution.freeable.isExact))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            .help(EstimateCopy.selectionHelp)
+            .help(EstimateCopy.help(for: resolution.freeable))
             Button("Review Selection") { model.reviewCleanupSelection(in: session) }
                 .font(.system(size: 12, weight: .medium))
                 .buttonStyle(.glassProminent)
@@ -227,6 +227,18 @@ struct SelectionModeSummary: View {
 #if DEBUG
     #Preview("Selection mode: empty") {
         let model = CleanupSelectionPreviewFixtures.emptyModel()
+        DetailView(location: LocationCatalog.derivedData, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Selection mode: shared clones, exact") {
+        let model = CleanupSelectionPreviewFixtures.sharedClonesSelectionModel(isCapped: false)
+        DetailView(location: LocationCatalog.derivedData, model: model)
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Selection mode: shared clones, too many to count") {
+        let model = CleanupSelectionPreviewFixtures.sharedClonesSelectionModel(isCapped: true)
         DetailView(location: LocationCatalog.derivedData, model: model)
             .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }

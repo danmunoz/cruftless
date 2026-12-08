@@ -111,7 +111,8 @@ extension ScanEngine {
                 ),
                 failure: issues.isEmpty ? nil : issues.joined(separator: " "),
                 childBreakdowns: walked.breakdowns,
-                contents: contents
+                contents: contents,
+                cloneSharing: walked.cloneSharing
             )
         }
     }

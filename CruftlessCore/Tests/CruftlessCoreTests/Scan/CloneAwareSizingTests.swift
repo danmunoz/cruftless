@@ -107,8 +107,8 @@ struct CloneAwareSizingTests {
         // Rows sum to the parent once the shared family is listed beside them.
         let rows = [first, second].compactMap { breakdown.sizes[ProtectedPaths.normalize($0)].map(ItemSize.init) }
         let detail = DetailSizeBreakdown(items: rows, locationFreeableBytes: breakdown.total.exclusiveBytes)
-        #expect(detail.itemsBytes + detail.sharedBetweenItemsBytes == breakdown.total.exclusiveBytes)
-        #expect(detail.sharedBetweenItemsBytes == single)
+        #expect(detail.itemsBytes + detail.sharedOrUnlistedBytes == breakdown.total.exclusiveBytes)
+        #expect(detail.sharedOrUnlistedBytes == single)
     }
 
     @Test("A file without clones is exclusive in full")

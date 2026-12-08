@@ -11,16 +11,23 @@ public struct SimulatorsDetailView: View {
     @State private var bloat: [String: [BloatSubPath]] = [:]
 
     @State private var pinned: DrillDownContent?
+    @State private var pinnedSharing: CloneSharing?
 
     public init(location: TrackedLocation, model: AppModel, backTitle: String = "Overview") {
         self.location = location
         self.model = model
         self.backTitle = backTitle
         _pinned = State(initialValue: model.drillDowns[location.id])
+        _pinnedSharing = State(initialValue: model.cloneSharing[location.id])
     }
 
     private var contents: DrillDownContent? {
         model.isNavigating ? pinned : model.drillDowns[location.id]
+    }
+
+    /// The clone table that came with `contents`, pinned the same way.
+    private var sharing: CloneSharing? {
+        model.isNavigating ? pinnedSharing : model.cloneSharing[location.id]
     }
 
     private var devices: [SimDevice] {
@@ -30,13 +37,6 @@ public struct SimulatorsDetailView: View {
     /// A device directory is named for its UDID, so the scan's per-child breakdown is already a per-device size table.
     private var sizes: [String: ItemSize] {
         contents?.devices?.sizes ?? [:]
-    }
-
-    /// The row's freeable size, with the part clones share between devices listed once; the devices' sum for a restored row.
-    private var sizeBreakdown: DetailSizeBreakdown {
-        let entry = model.inventory?.entries.first { $0.id == location.id }
-        let rowBytes = entry.flatMap { $0.isUnavailable || model.isRestored($0) ? nil : $0.freeableBytes }
-        return DetailSizeBreakdown(items: devices.map { sizes[$0.udid] ?? .zero }, locationFreeableBytes: rowBytes)
     }
 
     #if DEBUG
@@ -54,6 +54,7 @@ public struct SimulatorsDetailView: View {
             _bloat = State(initialValue: previewBloat)
             _expanded = State(initialValue: previewExpanded)
             _pinned = State(initialValue: model.drillDowns[location.id])
+        _pinnedSharing = State(initialValue: model.cloneSharing[location.id])
         }
     #endif
 
@@ -115,9 +116,7 @@ public struct SimulatorsDetailView: View {
                 }
             }
 
-            if sizeBreakdown.showsSharedLine {
-                SharedBetweenItemsRow(bytes: sizeBreakdown.sharedBetweenItemsBytes)
-            }
+            DetailRemainderRows(breakdown: sizeBreakdown)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 8)
@@ -295,6 +294,15 @@ private enum SimulatorDeviceAction { case erase, delete, bloat }
 // MARK: - Grouping and totals
 
 private extension SimulatorsDetailView {
+    /// The row's freeable size, split into the devices, what they share and what none of them holds.
+    var sizeBreakdown: DetailSizeBreakdown {
+        let entry = model.inventory?.entries.first { $0.id == location.id }
+        let rowBytes = entry.flatMap { $0.isUnavailable || model.isRestored($0) ? nil : $0.freeableBytes }
+        let items = devices.map { sizes[$0.udid] ?? .zero }
+        let listed = sharing?.freeableBytes(of: CloneSharing.items(zip(devices, items).map { ($0.deviceDirectory, $1.freeableBytes) }))
+        return DetailSizeBreakdown(items: items, locationFreeableBytes: rowBytes, listedFreeable: listed)
+    }
+
     var runtimeSections: [RuntimeSection] {
         Dictionary(grouping: available, by: \.runtime)
             .map { runtimeId, devices in

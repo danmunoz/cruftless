@@ -77,6 +77,8 @@ public final class AppModel {
 
     /// What each drill-down screen renders, produced by the scan that measured the location, keyed by location id.
     public internal(set) var drillDowns: [String: DrillDownContent] = [:]
+    /// Clone families split between each listing's items, from the walk that produced the listing, keyed by location id.
+    public internal(set) var cloneSharing: [String: CloneSharing] = [:]
     /// In-memory selections keyed by tracked location.
     var cleanupSessions: [String: CleanupSelectionSession] = [:]
 
@@ -249,7 +251,8 @@ public final class AppModel {
         do {
             let plan = try build(PlanningContext.live(
                 protectedPaths: settings.protectedPathPolicy,
-                policyGeneration: settings.platformGeneration
+                policyGeneration: settings.platformGeneration,
+                cloneSharing: cloneSharing
             ))
             guard !plan.isEmpty else {
                 throw DeletionPlanningError.nothingToPlan(title: "this selection")

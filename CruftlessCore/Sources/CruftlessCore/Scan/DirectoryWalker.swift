@@ -10,14 +10,23 @@ public struct ChildBreakdown: Sendable {
     /// The root's clone tally, so a location can complete clone families that span its roots.
     let accumulator: SizeAccumulator?
 
+    /// Each recorded path's clone families with members outside it; filled only when the walk is asked to keep them.
+    let openCloneFamilies: [String: [CloneTally.OpenMember]]
+
     public init(total: SizeResult, sizes: [String: SizeResult]) {
         self.init(total: total, sizes: sizes, accumulator: nil)
     }
 
-    init(total: SizeResult, sizes: [String: SizeResult], accumulator: SizeAccumulator?) {
+    init(
+        total: SizeResult,
+        sizes: [String: SizeResult],
+        accumulator: SizeAccumulator?,
+        openCloneFamilies: [String: [CloneTally.OpenMember]] = [:]
+    ) {
         self.total = total
         self.sizes = sizes
         self.accumulator = accumulator
+        self.openCloneFamilies = openCloneFamilies
     }
 
     public static let empty = ChildBreakdown(total: .zero, sizes: [:])
@@ -68,6 +77,16 @@ public enum DirectoryWalker: Sendable {
         inodeSet: InodeSet,
         recordingDepth: Int = 1
     ) -> ChildBreakdown {
+        walkWithChildren(url: url, inodeSet: inodeSet, recordingDepth: recordingDepth, keepingCloneFamilies: false)
+    }
+
+    /// Walks a root, recording each path down to `recordingDepth`, and with `keepingCloneFamilies` what each shares outside itself.
+    static func walkWithChildren(
+        url: URL,
+        inodeSet: InodeSet,
+        recordingDepth: Int,
+        keepingCloneFamilies: Bool
+    ) -> ChildBreakdown {
         let path = ProtectedPaths.normalize(url)
         guard let root = DirectoryEntryReader.entry(atPath: path) else { return .empty }
 
@@ -75,10 +94,15 @@ public enum DirectoryWalker: Sendable {
         guard root.kind == .directory, !AtomicBundles.isAtomicBundle(url) else {
             let accumulator = walkAccumulating(url: url, inodeSet: inodeSet)
             let total = accumulator.result()
-            return ChildBreakdown(total: total, sizes: [path: total], accumulator: accumulator)
+            return ChildBreakdown(
+                total: total,
+                sizes: [path: total],
+                accumulator: accumulator,
+                openCloneFamilies: keepingCloneFamilies ? [path: accumulator.openCloneFamilies] : [:]
+            )
         }
 
-        var sizes: [String: SizeResult] = [:]
+        var recorded = RecordedSizes(keepsCloneFamilies: keepingCloneFamilies)
         var total = SizeAccumulator()
         let readable = DirectoryEntryReader.forEachEntry(inDirectory: path) { child in
             total.merge(
@@ -87,16 +111,36 @@ public enum DirectoryWalker: Sendable {
                     depth: recordingDepth,
                     inodeSet: inodeSet,
                     rootDevice: root.device,
-                    into: &sizes
+                    into: &recorded
                 )
             )
         }
-        guard readable || !sizes.isEmpty else { return .unreadableRoot(path: path) }
+        guard readable || !recorded.sizes.isEmpty else { return .unreadableRoot(path: path) }
         if !readable {
             total.addUnreadableDirectory(path: path)
         }
 
-        return ChildBreakdown(total: total.result(), sizes: sizes, accumulator: total)
+        return ChildBreakdown(
+            total: total.result(),
+            sizes: recorded.sizes,
+            accumulator: total,
+            openCloneFamilies: recorded.openCloneFamilies
+        )
+    }
+
+    /// What a recording walk collects for each path it records.
+    private struct RecordedSizes {
+        let keepsCloneFamilies: Bool
+        var sizes: [String: SizeResult] = [:]
+        var openCloneFamilies: [String: [CloneTally.OpenMember]] = [:]
+
+        mutating func record(_ accumulator: SizeAccumulator, at path: String) {
+            sizes[path] = accumulator.result()
+            if keepsCloneFamilies {
+                let open = accumulator.openCloneFamilies
+                if !open.isEmpty { openCloneFamilies[path] = open }
+            }
+        }
     }
 
     private static func recordedWalk(
@@ -104,11 +148,11 @@ public enum DirectoryWalker: Sendable {
         depth: Int,
         inodeSet: InodeSet,
         rootDevice: Int32,
-        into sizes: inout [String: SizeResult]
+        into recorded: inout RecordedSizes
     ) -> SizeAccumulator {
         let (entry, path) = target
         var accumulator = SizeAccumulator()
-        defer { sizes[path] = accumulator.result() }
+        defer { recorded.record(accumulator, at: path) }
 
         guard !isForeignVolume(entry, rootDevice: rootDevice) else {
             if entry.kind == .directory {
@@ -131,7 +175,7 @@ public enum DirectoryWalker: Sendable {
                     depth: depth - 1,
                     inodeSet: inodeSet,
                     rootDevice: rootDevice,
-                    into: &sizes
+                    into: &recorded
                 )
             )
         }

@@ -46,6 +46,8 @@ extension ScanEngine {
         var incomplete: (root: URL, result: SizeResult)?
         /// Roots the walk could not open at all.
         var unopenedRoots: [URL] = []
+        /// Clone families split between this location's items, for sizing a selection exactly.
+        var cloneSharing: CloneSharing?
     }
 
     static func walkRoots(
@@ -56,14 +58,21 @@ extension ScanEngine {
     ) -> RootsWalk {
         var walk = RootsWalk()
         var clones = SizeAccumulator()
+        var openFamilies: [String: [CloneTally.OpenMember]] = [:]
+        var recordedSizes: [String: SizeResult] = [:]
+        var rootTotals: [(path: String, total: SizeResult)] = []
 
         for root in roots {
             let breakdown = DirectoryWalker.walkWithChildren(
                 url: root,
                 inodeSet: inodeSet,
-                recordingDepth: recordingDepth
+                recordingDepth: recordingDepth,
+                keepingCloneFamilies: true
             )
             let result = breakdown.total
+            openFamilies.merge(breakdown.openCloneFamilies) { first, _ in first }
+            recordedSizes.merge(breakdown.sizes) { first, _ in first }
+            rootTotals.append((ProtectedPaths.normalize(root), result))
 
             walk.totalAllocated += result.allocatedBytes
             if let accumulator = breakdown.accumulator {
@@ -92,6 +101,9 @@ extension ScanEngine {
         }
 
         walk.totalFreeable = clones.result().exclusiveBytes
+        walk.cloneSharing = ScanSignposts.shared.measure("CloneSharing") {
+            CloneSharing.build(openFamiliesByPath: openFamilies, sizes: recordedSizes, roots: rootTotals, location: clones)
+        }
         return walk
     }
 

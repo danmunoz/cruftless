@@ -84,6 +84,48 @@ import SwiftUI
         .frame(width: PopoverMetrics.width)
     }
 
+    #Preview("Review: selection of clones, exact") {
+        let targets = ["SuperApp-eszycidpyopumzgdpamntyyawoix", "Widgets-bxkqfwmzjrdhfqcnpaxlwuvtsgem"].map { name in
+            previewPathTarget(
+                name: name,
+                tier: .regen,
+                consequence: "Xcode recreates this on the next build.",
+                reclaimableBytes: 8_000_000_000
+            )
+        }
+        return ReviewView(
+            plan: PreviewFixtures.exactSelectionPlan(
+                targets,
+                freeableBytes: 4_000_000_000,
+                freeableBytesByTargetID: [targets[0].id: 1_500_000_000, targets[1].id: 2_000_000_000]
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
+    #Preview("Review: selection, too many clones to count") {
+        let targets = ["SuperApp-eszycidpyopumzgdpamntyyawoix", "Widgets-bxkqfwmzjrdhfqcnpaxlwuvtsgem"].map { name in
+            previewPathTarget(
+                name: name,
+                tier: .regen,
+                consequence: "Xcode recreates this on the next build.",
+                reclaimableBytes: 8_000_000_000
+            )
+        }
+        return ReviewView(
+            plan: PreviewFixtures.selectionPlan(
+                targets,
+                freeableBytesByTargetID: [targets[0].id: 1_500_000_000, targets[1].id: 2_000_000_000],
+                isCapped: true
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
     #Preview("Review: regular") {
         ReviewView(
             plan: previewPlan([

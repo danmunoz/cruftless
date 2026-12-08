@@ -120,6 +120,15 @@ public struct SizeAccumulator: Sendable {
         }
     }
 
+    /// Clone families this tree shares with something outside it.
+    var openCloneFamilies: [CloneTally.OpenMember] {
+        clones.openMembers
+    }
+
+    func hasOpenCloneFamily(_ key: CloneFamilyKey) -> Bool {
+        clones.isOpen(key)
+    }
+
     public func result() -> SizeResult {
         SizeResult(
             allocatedBytes: allocated,

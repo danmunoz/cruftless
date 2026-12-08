@@ -160,7 +160,20 @@ import SwiftUI
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }
 
-    #Preview("Detail: clones shared between items") {
+    #Preview("Detail: shared and unlisted space, split") {
+        DetailView(
+            location: LocationCatalog.derivedData,
+            model: .previewDrillDown(
+                .children(PreviewFixtures.itemSharingChildren),
+                for: LocationCatalog.derivedData.id,
+                entries: [PreviewFixtures.itemSharingEntry],
+                cloneSharing: PreviewFixtures.itemSharingCloneSharing
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Detail: shared or unlisted, no clone table") {
         DetailView(
             location: LocationCatalog.derivedData,
             model: .previewDrillDown(

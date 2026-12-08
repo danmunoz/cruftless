@@ -29,11 +29,13 @@ public enum DeletionPlanner {
         let (targets, freeableByTarget) = try wholeLocationTargets(entry, context: context)
         try rejectOverlaps(among: targets)
         // Allocated bytes stay on each target; the clone-aware figure is Review's estimate only.
+        // The location's figure is exact unless the plan leaves part of the location behind.
         let plan = DeletionPlan.plannedBatch(
             targets,
             affectedLocationIds: [location.id],
             policyGeneration: context.policyGeneration,
             estimatedFreeableBytes: entry.eligibleFreeableBytes,
+            freeableBasis: entry.eligibleCleanupBytes == entry.reclaimableBytes ? .exact : .locationFloor,
             freeableBytesByTargetID: freeableByTarget
         )
         guard !plan.isEmpty else {
@@ -176,21 +178,22 @@ public enum DeletionPlanner {
         }
         try rejectOverlaps(among: targets)
 
+        let total = context.freeableTotal(
+            of: CloneSharing.items(children.map { ($0.url, $0.freeableBytes) }),
+            in: location.id
+        )
         let plan = DeletionPlan.plannedBatch(
             targets,
             affectedLocationIds: [location.id],
             policyGeneration: context.policyGeneration,
+            estimatedFreeableBytes: total.isExact ? total.bytes : nil,
+            freeableBasis: total.basis,
             freeableBytesByTargetID: freeableBytesByID(children)
         )
         guard !plan.isEmpty else {
             throw DeletionPlanningError.nothingToPlan(title: location.title)
         }
         return plan
-    }
-
-    /// Each child's own freeable bytes keyed by its id, which is also the id of the path target built from it.
-    static func freeableBytesByID(_ children: [ChildEntry]) -> [String: Int64] {
-        Dictionary(children.map { ($0.id, $0.freeableBytes) }) { first, _ in first }
     }
 
     /// Refuses a batch whose targets are not disjoint.
@@ -275,5 +278,12 @@ public enum DeletionPlanner {
             throw DeletionPlanningError.orphanedProjectChanged(name: name)
         }
         return .derivedDataProjectMissing(folder: child.url, workspacePath: workspacePath, name: name)
+    }
+}
+
+extension DeletionPlanner {
+    /// Each child's own freeable bytes keyed by its id, which is also the id of the path target built from it.
+    static func freeableBytesByID(_ children: [ChildEntry]) -> [String: Int64] {
+        Dictionary(children.map { ($0.id, $0.freeableBytes) }) { first, _ in first }
     }
 }

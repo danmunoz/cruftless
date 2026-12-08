@@ -40,6 +40,7 @@ extension AppModel {
         if let contents = drillDowns[location.id] {
             session.update(
                 contents: contents,
+                cloneSharing: cloneSharing[location.id],
                 isScanned: scannedLocationIds.contains(location.id),
                 failure: scanFailures[location.id],
                 protectedPaths: settings.protectedPathPolicy
@@ -292,6 +293,7 @@ extension AppModel {
                 let wasRefreshing = session.isRefreshing
                 session.update(
                     contents: contents,
+                    cloneSharing: cloneSharing[id],
                     isScanned: scannedLocationIds.contains(id),
                     failure: nil,
                     protectedPaths: settings.protectedPathPolicy

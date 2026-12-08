@@ -133,9 +133,11 @@ public struct ReviewView: View {
                 executionHeader(run)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("about")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
+                    if !plan.isFreeableExact {
+                        Text("about")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
 
                     Text(ByteFormatter.format(plan.expectedFreedBytes))
                         .font(.system(size: 22, weight: .semibold))
@@ -158,7 +160,7 @@ public struct ReviewView: View {
                 ProgressView().controlSize(.small)
                 Text("Deleting")
                     .font(.system(size: 22, weight: .semibold))
-                Text("about \(ByteFormatter.format(plan.expectedFreedBytes))")
+                Text(EstimateCopy.amount(plan.expectedFreedBytes, isExact: plan.isFreeableExact))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -176,7 +178,7 @@ public struct ReviewView: View {
                     .monospacedDigit()
                 Text(isStopRequested
                     ? "Stopping after this item"
-                    : "about \(ByteFormatter.format(plan.expectedFreedBytes)) in total")
+                    : "\(EstimateCopy.amount(plan.expectedFreedBytes, isExact: plan.isFreeableExact)) in total")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }

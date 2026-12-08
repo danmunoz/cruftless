@@ -42,6 +42,15 @@
             freeable: itemSharingChildren.reduce(Int64(0)) { $0 + $1.freeableBytes } + 3_100_000_000
         )
 
+        /// Clone families split between `itemSharingChildren`: 2 GB of the row's 3.1 GB extra, so 1.1 GB is in no folder.
+        static let itemSharingCloneSharing: CloneSharing = {
+            let keys = itemSharingChildren.map { CloneSharing.key(for: $0.url) }
+            return CloneSharing(
+                families: [(items: keys, sharedBytes: 1_500_000_000), (items: Array(keys.prefix(2)), sharedBytes: 500_000_000)],
+                freeableBytesByItem: Dictionary(uniqueKeysWithValues: zip(keys, itemSharingChildren.map(\.freeableBytes)))
+            )
+        }()
+
         /// The row for `itemSharingChildren` when nothing is shared between the folders.
         static let itemSharingEntryWithoutSharedSpace = itemSharingEntry(
             freeable: itemSharingChildren.reduce(Int64(0)) { $0 + $1.freeableBytes }

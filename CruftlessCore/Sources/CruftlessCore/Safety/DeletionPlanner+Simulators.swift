@@ -38,13 +38,20 @@ public extension DeletionPlanner {
         }
 
         let label = try simulatorDeviceBatchLabel(devices)
+        let locationId = devices[0].device.deviceSet.locationID
+        let total = context.freeableTotal(
+            of: CloneSharing.items(devices.map { ($0.device.deviceDirectory, $0.size.freeableBytes) }),
+            in: locationId
+        )
 
         return .plannedBatch(
             plans.flatMap(\.items),
             confirmLabel: label,
-            affectedLocationIds: [devices[0].device.deviceSet.locationID],
+            affectedLocationIds: [locationId],
             policyGeneration: context.policyGeneration,
             simulatorToolchainGeneration: generations.first,
+            estimatedFreeableBytes: total.isExact ? total.bytes : nil,
+            freeableBasis: total.basis,
             freeableBytesByTargetID: plans.reduce(into: [:]) { $0.merge($1.freeableBytesByTargetID) { first, _ in first } }
         )
     }

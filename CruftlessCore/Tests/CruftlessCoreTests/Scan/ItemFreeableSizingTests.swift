@@ -66,7 +66,7 @@ struct ItemFreeableSizingTests {
         #expect(cached["Third"] == ItemSize(allocatedBytes: family.plain, freeableBytes: family.plain))
     }
 
-    @Test("A Detail screen adds up to its row: items plus what they share between them")
+    @Test("A Detail screen without a clone table adds up to its row through one combined line")
     func detailReconcilesWithRow() async throws {
         let family = try makeSharedFamily()
         defer { family.fixture.remove() }
@@ -78,8 +78,9 @@ struct ItemFreeableSizingTests {
         let breakdown = DetailSizeBreakdown(items: children.map(\.size), locationFreeableBytes: row.freeableBytes)
 
         #expect(breakdown.totalBytes == row.freeableBytes)
-        #expect(breakdown.sharedBetweenItemsBytes == family.single)
-        #expect(breakdown.itemsBytes + breakdown.sharedBetweenItemsBytes == row.freeableBytes)
+        #expect(breakdown.sharedOrUnlistedBytes == family.single)
+        #expect(!breakdown.showsSharedLine)
+        #expect(breakdown.itemsBytes + breakdown.sharedOrUnlistedBytes == row.freeableBytes)
         #expect(children.reduce(0) { $0 + $1.reclaimableBytes } == row.reclaimableBytes)
     }
 

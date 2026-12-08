@@ -19,6 +19,7 @@ extension AppModel {
             preferenceIssues = []
         }
         drillDowns = drillDowns.filter { catalog.ids.contains($0.key) }
+        cloneSharing = cloneSharing.filter { catalog.ids.contains($0.key) }
         for session in cleanupSessions.values {
             session.invalidate(
                 message: "Platform or protection settings changed. Scan this location again before reviewing.",
@@ -122,6 +123,8 @@ extension AppModel {
         case let .locationScanned(entry):
             tally.scannedIds.insert(entry.location.id)
             tally.landedIds.insert(entry.location.id)
+        case let .locationCloneSharing(locationId, sharing):
+            cloneSharing[locationId] = sharing
         case let .locationContents(locationId, contents):
             drillDowns[locationId] = contents
             tally.contentsReceived.insert(locationId)
@@ -154,7 +157,7 @@ extension AppModel {
 
     private func updateProgress(for event: ScanEvent) {
         switch event {
-        case .started, .completed, .locationContents, .failed:
+        case .started, .completed, .locationContents, .locationCloneSharing, .failed:
             break
         case let .planned(locations):
             scanProgress.plan(locations)
@@ -199,6 +202,7 @@ extension AppModel {
         // A scan is authoritative for what it walked, listings included.
         for id in walked(from: scope, touching: scannedIds, catalog: catalog).subtracting(contentsReceived) {
             drillDowns[id] = nil
+            cloneSharing[id] = nil
         }
 
         scanScheduler.complete(walked: walked(from: scope, touching: scannedIds, catalog: catalog), at: .now)

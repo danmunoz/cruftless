@@ -9,17 +9,24 @@ public struct DetailView: View {
 
     /// What this screen was pushed with, held for as long as the slide lasts.
     @State private var pinned: DrillDownContent?
+    @State private var pinnedSharing: CloneSharing?
 
     public init(location: TrackedLocation, model: AppModel, backTitle: String = "Overview") {
         self.location = location
         self.model = model
         self.backTitle = backTitle
         _pinned = State(initialValue: model.drillDowns[location.id])
+        _pinnedSharing = State(initialValue: model.cloneSharing[location.id])
     }
 
     /// Pinned while navigating, live once the push has settled.
     private var contents: DrillDownContent? {
         model.isNavigating ? pinned : model.drillDowns[location.id]
+    }
+
+    /// The clone table that came with `contents`, pinned the same way.
+    private var sharing: CloneSharing? {
+        model.isNavigating ? pinnedSharing : model.cloneSharing[location.id]
     }
 
     private var children: [ChildEntry] {
@@ -31,11 +38,12 @@ public struct DetailView: View {
         model.inventory?.entries.first { $0.id == location.id }?.accessNeed?.blocked ?? []
     }
 
-    /// The row's freeable size, with the part clones share between items listed once; the items' sum for a restored row.
+    /// The row's freeable size, split into the items, what they share and what none of them holds.
     private var sizeBreakdown: DetailSizeBreakdown {
         let entry = model.inventory?.entries.first { $0.id == location.id }
         let rowBytes = entry.flatMap { $0.isUnavailable || model.isRestored($0) ? nil : $0.freeableBytes }
-        return DetailSizeBreakdown(items: children.map(\.size), locationFreeableBytes: rowBytes)
+        let listed = sharing?.freeableBytes(of: CloneSharing.items(children.map { ($0.url, $0.freeableBytes) }))
+        return DetailSizeBreakdown(items: children.map(\.size), locationFreeableBytes: rowBytes, listedFreeable: listed)
     }
 
     private var batchableChildren: [ChildEntry] {
@@ -122,9 +130,7 @@ public struct DetailView: View {
                 childRow(child)
             }
 
-            if sizeBreakdown.showsSharedLine {
-                SharedBetweenItemsRow(bytes: sizeBreakdown.sharedBetweenItemsBytes)
-            }
+            DetailRemainderRows(breakdown: sizeBreakdown)
 
             ForEach(blockedRoots, id: \.path) { blocked in
                 BlockedAccessRow(blocked: blocked)

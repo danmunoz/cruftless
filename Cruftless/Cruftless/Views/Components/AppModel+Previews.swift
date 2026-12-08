@@ -37,10 +37,12 @@
         static func previewDrillDown(
             _ contents: DrillDownContent,
             for locationId: String,
-            entries: [InventoryEntry] = []
+            entries: [InventoryEntry] = [],
+            cloneSharing: CloneSharing? = nil
         ) -> AppModel {
             let model = previewPopulated()
             model.drillDowns[locationId] = contents
+            model.cloneSharing[locationId] = cloneSharing
             if !entries.isEmpty {
                 let replaced = Set(entries.map(\.id))
                 model.inventory = Inventory(
