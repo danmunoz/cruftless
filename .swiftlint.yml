@@ -47,8 +47,17 @@ custom_rules:
       - ".*\\.swift"
     excluded:
       - ".*/Safety/DeletionExecutor\\.swift"
-      - ".*/Tests/(CruftlessCoreTests|CruftlessAgentTests)/Support/TestFileSystem\\.swift"
-    message: "Deletion primitives may only be called inside DeletionExecutor.swift (guarded) or the test-only TestFileSystem helper."
+      - ".*/Sources/CruftlessAgentServer/AgentSocketFile\\.swift"
+      - ".*/Tests/(CruftlessCoreTests|CruftlessAgentTests|CruftlessAgentServerTests)/Support/TestFileSystem\\.swift"
+    message: "Deletion primitives may only be called inside DeletionExecutor.swift (guarded), AgentSocketFile.swift (stale socket), or the test-only TestFileSystem helper."
+    severity: error
+  agent_cli_imports:
+    name: "Agent CLI targets stay off Core"
+    regex: '^\s*(@\w+(\([^)]*\))?\s+)*((public|package|internal|fileprivate|private)\s+)?import\s+((struct|class|enum|protocol|typealias|func|var|let)\s+)?(CruftlessCore|CruftlessFixtures)\b'
+    included:
+      - ".*/CruftlessCore/Sources/(CruftlessAgentProtocol|CruftlessAgentClient|CruftlessAgentServer)/.*\\.swift"
+      - ".*/Cruftless/CruftlessCLI/.*\\.swift"
+    message: "The agent protocol, client, server and CLI must not import CruftlessCore; the app bridges them."
     severity: error
   no_named_defaults_suite:
     name: "Named defaults suite forbidden"

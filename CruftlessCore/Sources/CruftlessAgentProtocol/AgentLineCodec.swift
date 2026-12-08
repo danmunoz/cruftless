@@ -42,20 +42,32 @@ public struct AgentLineBuffer: Sendable {
 
     public mutating func append(_ data: Data) throws -> [Data] {
         pending.append(data)
-        var lines: [Data] = []
-        while let newline = pending.firstIndex(of: 0x0A) {
-            let line = pending[pending.startIndex ..< newline]
-            guard line.count <= AgentLineCodec.maxLineBytes else {
-                throw AgentLineCodecError.lineTooLong(line.count)
-            }
-            if !line.isEmpty {
-                lines.append(Data(line))
-            }
-            pending = Data(pending[pending.index(after: newline)...])
+        let (lines, consumed) = try pending.withUnsafeBytes { raw in try Self.split(raw) }
+        if consumed > 0 {
+            pending = Data(pending.dropFirst(consumed))
         }
         guard pending.count <= AgentLineCodec.maxLineBytes else {
             throw AgentLineCodecError.lineTooLong(pending.count)
         }
         return lines
+    }
+
+    /// Returns the non-empty complete lines and how many bytes they used, skipping empty lines without copying.
+    private static func split(_ raw: UnsafeRawBufferPointer) throws -> ([Data], Int) {
+        guard let base = raw.baseAddress else { return ([], 0) }
+        var lines: [Data] = []
+        var start = 0
+        while start < raw.count, let found = memchr(base + start, 0x0A, raw.count - start) {
+            let newline = base.distance(to: UnsafeRawPointer(found))
+            let length = newline - start
+            guard length <= AgentLineCodec.maxLineBytes else {
+                throw AgentLineCodecError.lineTooLong(length)
+            }
+            if length > 0 {
+                lines.append(Data(bytes: base + start, count: length))
+            }
+            start = newline + 1
+        }
+        return (lines, start)
     }
 }

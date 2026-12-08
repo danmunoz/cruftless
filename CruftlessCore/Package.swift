@@ -10,7 +10,8 @@ let package = Package(
         .library(name: "CruftlessCore", targets: ["CruftlessCore"]),
         .library(name: "CruftlessFixtures", targets: ["CruftlessFixtures"]),
         .library(name: "CruftlessAgentProtocol", targets: ["CruftlessAgentProtocol"]),
-        .library(name: "CruftlessAgentClient", targets: ["CruftlessAgentClient"])
+        .library(name: "CruftlessAgentClient", targets: ["CruftlessAgentClient"]),
+        .library(name: "CruftlessAgentServer", targets: ["CruftlessAgentServer"])
     ],
     targets: [
         .target(
@@ -35,6 +36,24 @@ let package = Package(
         .target(
             name: "CruftlessAgentClient",
             dependencies: ["CruftlessAgentProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "CruftlessAgentServer",
+            dependencies: ["CruftlessAgentProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "CruftlessAgentServerTests",
+            dependencies: [
+                "CruftlessAgentServer",
+                "CruftlessAgentProtocol",
+                "CruftlessAgentClient"
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
