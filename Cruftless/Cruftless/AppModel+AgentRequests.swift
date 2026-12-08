@@ -8,6 +8,18 @@ enum AgentStageAnswer: Equatable {
     case refused(DeletionPlanningError)
 }
 
+/// The Result line for one finished request, kept with the result it describes.
+struct AgentResultReport: Equatable {
+    let result: DeletionResult
+    let line: String
+}
+
+/// A request's live figures, kept with the request they were read for.
+struct AgentCachedLiveFigures: Equatable {
+    let requestID: UUID
+    let figures: AgentRequestLiveFigures?
+}
+
 /// Wires the staging snapshot, `AgentStagingPolicy`, the request slot and the `buildPlan` dry run to tasks and `AppModel`.
 @MainActor
 @Observable
@@ -23,6 +35,16 @@ final class AgentRequestCoordinator {
     @ObservationIgnored var closeIdleReview: (@MainActor (UUID) -> Void)?
     /// The request the user opened while a scan of its location was pending, with the screens on show at that click.
     var deferredApply: AgentDeferredApply<AppRoute>?
+    /// Why the last Open click could not go ahead; the strip shows it until dismissed.
+    var blockedReason: String?
+    /// The resolved request whose notice the user has seen or dismissed.
+    var acknowledgedNoticeID: UUID?
+    /// What the finished request's Result screen says was reported, cleared once that Result leaves.
+    var resultReport: AgentResultReport?
+    /// The strip on screen, which follows `AgentRequestStripPresentation` rather than every model change.
+    var shownStrip: AgentRequestStripState?
+    /// The open request's count and size from the live rows, refreshed when the rows or the request change.
+    private(set) var liveFigures: AgentCachedLiveFigures?
 
     /// The request waiting on a scan to open, or nil when none is.
     var deferredApplyID: UUID? {
@@ -46,8 +68,13 @@ final class AgentRequestCoordinator {
         return slot.hasOpenRequest(at: now())
     }
 
+    /// The retained request as views read it, without applying a due expiry during a render.
+    var displayedStatus: AgentRequestStatus? {
+        slot.current(at: now())
+    }
+
     /// Stages `request` if every gate passes and a dry-run plan succeeds; it never sets `planFailure`.
-    func stage(_ request: AgentStagingRequest) -> AgentStageAnswer {
+    func stage(_ request: AgentStagingRequest, requester: AgentRequesterLabel = .unknown) -> AgentStageAnswer {
         applyDueExpiry()
         let staged: AgentStagedCleanup
         let plan: DeletionPlan
@@ -67,9 +94,16 @@ final class AgentRequestCoordinator {
             locationId: staged.location.id,
             itemIDs: staged.itemIDs,
             itemCount: staged.itemIDs?.count ?? plan.count,
-            freeableBytes: staged.freeableBytes
+            freeableBytes: staged.freeableBytes,
+            requester: requester,
+            requestedAt: now()
         )
         let answer = slot.stage(summary, at: now())
+        if case .success = answer.result {
+            blockedReason = nil
+            resultReport = nil
+            refreshLiveFigures()
+        }
         perform(answer.effects, for: summary.id)
         switch answer.result {
         case let .success(staged): return .staged(staged)
@@ -81,6 +115,19 @@ final class AgentRequestCoordinator {
     func status(of id: UUID) -> AgentRequestStatus? {
         applyDueExpiry()
         return slot.status(of: id, at: now())
+    }
+
+    /// Reads the open request's figures from the live rows again; it reads nothing while no request is open.
+    func refreshLiveFigures() {
+        guard let status = displayedStatus, status.state.isOpen else {
+            if liveFigures != nil { liveFigures = nil }
+            return
+        }
+        let cached = AgentCachedLiveFigures(
+            requestID: status.summary.id,
+            figures: AgentRequestLiveFigures.read(status.summary, in: model)
+        )
+        if liveFigures != cached { liveFigures = cached }
     }
 
     /// When the open request lets another in, for the busy refusal, or nil when none is open.
@@ -151,6 +198,16 @@ final class AgentRequestCoordinator {
         }
         return decision
     }
+
+    #if DEBUG
+        /// Puts `summary` in the slot at `stagedAt` and replays `events`, skipping every gate, for previews.
+        func seedForPreview(_ summary: AgentRequestSummary, stagedAt: Date, events: [AgentRequestStateMachine.Event]) {
+            _ = slot.stage(summary, at: stagedAt)
+            for event in events {
+                _ = slot.send(event, to: summary.id, at: stagedAt)
+            }
+        }
+    #endif
 
     /// Resolves a staged request whose time is up, whether or not its timer has fired.
     private func applyDueExpiry() {

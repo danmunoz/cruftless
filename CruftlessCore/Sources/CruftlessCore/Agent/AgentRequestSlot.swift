@@ -9,13 +9,27 @@ public struct AgentRequestSummary: Sendable, Equatable {
     public let itemCount: Int
     /// What the request frees, from the live rows at staging.
     public let freeableBytes: Int64
+    /// Who sent the request, as the popover names it.
+    public let requester: AgentRequesterLabel
+    /// When the request was staged, or nil when the caller did not record it.
+    public let requestedAt: Date?
 
-    public init(id: UUID, locationId: String, itemIDs: [String]?, itemCount: Int, freeableBytes: Int64) {
+    public init(
+        id: UUID,
+        locationId: String,
+        itemIDs: [String]?,
+        itemCount: Int,
+        freeableBytes: Int64,
+        requester: AgentRequesterLabel = .unknown,
+        requestedAt: Date? = nil
+    ) {
         self.id = id
         self.locationId = locationId
         self.itemIDs = itemIDs
         self.itemCount = itemCount
         self.freeableBytes = freeableBytes
+        self.requester = requester
+        self.requestedAt = requestedAt
     }
 }
 

@@ -8,14 +8,22 @@ import SwiftUI
 public struct ResultView: View {
     public let result: DeletionResult
     public let freeSpaceDelta: FreeSpaceDelta?
+    /// What the command-line request this cleanup carried was told, or nil for the user's own cleanup.
+    public let agentReport: String?
     public let onDone: () -> Void
 
     @State private var contentHeight: CGFloat = 220
     @State private var footerHeight: CGFloat = 53
 
-    public init(result: DeletionResult, freeSpaceDelta: FreeSpaceDelta? = nil, onDone: @escaping () -> Void) {
+    public init(
+        result: DeletionResult,
+        freeSpaceDelta: FreeSpaceDelta? = nil,
+        agentReport: String? = nil,
+        onDone: @escaping () -> Void
+    ) {
         self.result = result
         self.freeSpaceDelta = freeSpaceDelta
+        self.agentReport = agentReport
         self.onDone = onDone
     }
 
@@ -90,6 +98,15 @@ public struct ResultView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+
+            if let agentReport {
+                Label(agentReport, systemImage: "terminal")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
 
             if let note = result.spaceSettle?.note {

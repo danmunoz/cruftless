@@ -48,7 +48,7 @@ struct CruftlessApp: App {
                     model.popoverDidAppear()
                 }
         } label: {
-            Image(nsImage: Self.menuBarIcon)
+            MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
 
@@ -70,14 +70,13 @@ struct CruftlessApp: App {
         }
         .windowResizability(.contentSize)
     }
+}
 
-    private static let menuBarIcon: NSImage = {
-        let image = NSImage(named: "MenuBarIcon") ?? NSImage(
-            systemSymbolName: "internaldrive",
-            accessibilityDescription: "Cruftless"
-        ) ?? NSImage()
-        image.size = NSSize(width: 18, height: 18)
-        image.isTemplate = true
-        return image
-    }()
+/// Reads the request badge inside a view body, so the status item redraws when it changes.
+private struct MenuBarLabel: View {
+    let model: AppModel
+
+    var body: some View {
+        MenuBarGlyph(badge: model.agentRequestBadge)
+    }
 }

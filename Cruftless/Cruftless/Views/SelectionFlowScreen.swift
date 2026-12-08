@@ -76,14 +76,19 @@ private struct SelectionSessionScreen: View {
                     isStopRequested: model.isDeletionStopRequested,
                     onConfirm: { model.confirmCleanup(in: session) },
                     onCancel: { model.cancelCleanupReview(in: session) },
-                    onStop: model.stopDeletionAfterCurrentItem
+                    onStop: model.stopDeletionAfterCurrentItem,
+                    onDecline: session.agentRequestID.map { id in { model.declineAgentRequest(id) } }
                 )
             } else {
                 PopoverPlaceholder(symbol: "checklist", title: "Nothing to review")
             }
         case .result:
             if let result = session.result {
-                ResultView(result: result, freeSpaceDelta: session.freeSpaceDelta) {
+                ResultView(
+                    result: result,
+                    freeSpaceDelta: session.freeSpaceDelta,
+                    agentReport: model.agentReportLine(for: result)
+                ) {
                     if isPreviewFixture {
                         session.result = nil
                         session.selection.clear()

@@ -14,6 +14,7 @@ extension AppModel {
     /// Opens Select Items with exactly the request's items, or Review for a whole-location request.
     func applyAgentRequest(_ id: UUID) {
         if agentRequests.deferredApplyID == id { agentRequests.deferredApply = nil }
+        agentRequests.blockedReason = nil
         var (decision, session) = decideAgentApply(id)
         if decision == .alreadyOpen {
             reconcileAgentReview()
@@ -23,11 +24,10 @@ extension AppModel {
         case .alreadyOpen:
             return
         case let .closed(notice):
-            reportPlanFailure(notice)
-        case let .deferUntilRefreshed(notice):
+            agentRequests.blockedReason = notice
+        case .deferUntilRefreshed:
             let locationId = agentRequests.status(of: id)?.summary.locationId ?? ""
             agentRequests.deferredApply = AgentDeferredApply(requestID: id, locationId: locationId, pathAtClick: navigationPath)
-            reportPlanFailure(notice)
         case let .refuse(error):
             refuseAgentRequest(id, error)
         case let .openSelection(location, rows):
@@ -44,10 +44,9 @@ extension AppModel {
         dismissAgentScreens(for: id)
     }
 
-    /// Withdraws the screens of a request the requester cancelled or the app invalidated, and says so.
+    /// Withdraws the screens of a request the requester cancelled or the app invalidated; the strip says why.
     func withdrawAgentReview(_ id: UUID) {
         dismissAgentScreens(for: id)
-        reportPlanFailure(AgentApplyPolicy.withdrawnNotice)
     }
 
     /// Why a Delete click on the request's Review is refused, or nil while the request is under review.
@@ -60,7 +59,7 @@ extension AppModel {
         guard let id else { return true }
         if let notice = agentConfirmRefusal(for: id) {
             dismissAgentScreens(for: id)
-            reportPlanFailure(notice)
+            agentRequests.blockedReason = notice
             return false
         }
         agentRequests.send(.executionStarted, to: id)
@@ -102,8 +101,6 @@ extension AppModel {
             applyAgentRequest(deferred.requestID)
         case .drop:
             agentRequests.deferredApply = nil
-            let title = LocationCatalog.all.first { $0.id == deferred.locationId }?.title ?? ""
-            if planFailure == AgentApplyPolicy.deferredNotice(title: title) { planFailure = nil }
         }
     }
 
@@ -121,6 +118,11 @@ extension AppModel {
             plannedTargets: run.plan.items,
             freeSpace: freeSpace
         )
+        if case let .ran(result) = execution, let status = agentRequests.status(of: run.requestID),
+           case let .finished(outcome) = status.state {
+            let line = AgentRequestNoticeCopy.report(to: status.summary.requester, outcome)
+            agentRequests.resultReport = AgentResultReport(result: result, line: line)
+        }
         if let sessionID = run.cleanupSessionID, cleanupSessions[sessionID]?.agentRequestID == run.requestID {
             cleanupSessions[sessionID]?.agentRequestID = nil
         }
@@ -184,9 +186,9 @@ extension AppModel {
         return session
     }
 
+    /// Resolves the request as refused; the strip shows the reason the requester is given.
     private func refuseAgentRequest(_ id: UUID, _ error: DeletionPlanningError) {
         agentRequests.send(.invalidate(error), to: id)
-        reportPlanFailure(error.localizedDescription)
     }
 
     /// Selects exactly `rows`, tags the session, and pushes its Detail in the same turn, so the screen holds its rows.

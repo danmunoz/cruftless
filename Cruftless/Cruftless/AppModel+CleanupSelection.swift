@@ -196,7 +196,7 @@ extension AppModel {
         }
         if let requestID = session.agentRequestID, let notice = agentConfirmRefusal(for: requestID) {
             dismissAgentScreens(for: requestID)
-            reportPlanFailure(notice)
+            agentRequests.blockedReason = notice
             return
         }
         guard case .review = session.stage,

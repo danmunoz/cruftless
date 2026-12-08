@@ -68,6 +68,7 @@ public extension AppModel {
     func popoverDidDisappear() {
         isPopoverShown = false
         defer { agentRequests.popoverVisibilityChanged(isShown: false) }
+        acknowledgeAgentNotices()
         cancelAndroidPreparation()
         cancelPreparation()
         guard navigationPath.contains(where: \.isSelectionFlow) || selectingLocationID != nil else {
@@ -244,5 +245,6 @@ public extension AppModel {
             isNavigating = false
         }
         reconcileAgentReview()
+        releaseAgentResultReportIfLeft()
     }
 }

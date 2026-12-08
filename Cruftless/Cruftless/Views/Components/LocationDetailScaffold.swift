@@ -74,7 +74,13 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PopoverHeader(title: location.title, subtitle: summary?.text, backTitle: backTitle, onBack: model.pop) {
+            PopoverHeader(
+                title: location.title,
+                subtitle: summary?.text,
+                backTitle: backTitle,
+                onBack: model.pop,
+                backOnEscape: selectionSession?.agentRequestID != nil
+            ) {
                 infoButton
             }
             Hairline()
@@ -107,7 +113,9 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
 
             PopoverFooter {
                 HStack(spacing: 10) {
-                    if offersSelection {
+                    if let requestID = selectionSession?.agentRequestID, !model.isDeleting {
+                        AgentDeclineButton { model.declineAgentRequest(requestID) }
+                    } else if offersSelection {
                         SelectItemsButton(location: location, model: model)
                     }
                     Spacer(minLength: 0)

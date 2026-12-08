@@ -21,7 +21,9 @@ public struct FreeSpaceDelta: Hashable, Sendable {
 @Observable
 public final class AppModel {
     public let settings: SettingsModel
-    public var inventory: Inventory?
+    public var inventory: Inventory? {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
 
     /// How far the scan the user is watching has got.
     public internal(set) var scanProgress = ScanProgress()
@@ -76,9 +78,15 @@ public final class AppModel {
     }
 
     /// What each drill-down screen renders, produced by the scan that measured the location, keyed by location id.
-    public internal(set) var drillDowns: [String: DrillDownContent] = [:]
+    public internal(set) var drillDowns: [String: DrillDownContent] = [:] {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
+
     /// Clone families split between each listing's items, from the walk that produced the listing, keyed by location id.
-    public internal(set) var cloneSharing: [String: CloneSharing] = [:]
+    public internal(set) var cloneSharing: [String: CloneSharing] = [:] {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
+
     /// In-memory selections keyed by tracked location.
     var cleanupSessions: [String: CleanupSelectionSession] = [:]
 
@@ -339,19 +347,25 @@ public final class AppModel {
             returnToSelection(session)
         } else { reportPlanFailure(message) }
     }
+}
 
-    private func presentDeletionResult(_ result: DeletionResult, cleanupSessionID: String?) {
+/// Where a finished plan's Result goes.
+private extension AppModel {
+    /// Pushes Result, dropping an executing request strip in the same transaction.
+    func presentDeletionResult(_ result: DeletionResult, cleanupSessionID: String?) {
         if let cleanupSessionID, let session = cleanupSessions[cleanupSessionID] {
             session.result = result
             session.freeSpaceDelta = freeSpaceDelta
             session.reviewPlan = nil
             session.stage = .result
             pushing {
+                releaseExecutingAgentStrip()
                 if case .selectionReview = navigationPath.last { navigationPath.removeLast() }
                 push(.selectionResult(session.location))
             }
         } else {
             pushing {
+                releaseExecutingAgentStrip()
                 if case .review = navigationPath.last {
                     navigationPath.removeLast()
                 }
