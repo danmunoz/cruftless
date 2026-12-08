@@ -1,0 +1,48 @@
+#if DEBUG
+    import CruftlessCore
+    import Foundation
+
+    public extension PreviewFixtures {
+        /// Rows whose folders are mostly APFS clones: test simulators sharing one template, and Derived Data cloned from elsewhere.
+        static let cloneSharingEntries: [InventoryEntry] = [
+            .sized(
+                location: LocationCatalog.xctestDevices,
+                reclaimableBytes: 300_000_000_000,
+                staleness: StalenessInfo(lastUsedDate: Calendar.current.date(byAdding: .day, value: -3, to: Date())),
+                roots: [RootSize(
+                    url: URL(fileURLWithPath: "/tmp/XCTestDevices"),
+                    allocatedBytes: 300_000_000_000,
+                    freeableBytes: 40_000_000_000
+                )],
+                freeableBytes: 40_000_000_000
+            ),
+            .sized(
+                location: LocationCatalog.derivedData,
+                reclaimableBytes: 12_000_000_000,
+                staleness: StalenessInfo(lastUsedDate: Calendar.current.date(byAdding: .day, value: -1, to: Date())),
+                roots: [RootSize(url: URL(fileURLWithPath: "/tmp/deriveddata"), allocatedBytes: 12_000_000_000, freeableBytes: 0)],
+                freeableBytes: 0
+            )
+        ]
+
+        /// A list where clone sharing changes the order: rows sort by what deleting them frees.
+        static let cloneSharingInventory = Inventory(
+            entries: cloneSharingEntries + sampleEntries.filter { $0.location.id != LocationCatalog.derivedData.id },
+            capacity: sampleCapacity,
+            scannedAt: Date()
+        )
+
+        /// A whole-location plan whose Review shows the clone-aware estimate beside allocated targets.
+        static func wholeLocationPlan(
+            _ targets: [DeletionTarget],
+            estimatedFreeableBytes: Int64,
+            freeableBytesByTargetID: [String: Int64] = [:]
+        ) -> DeletionPlan {
+            .plannedBatch(
+                targets,
+                estimatedFreeableBytes: estimatedFreeableBytes,
+                freeableBytesByTargetID: freeableBytesByTargetID
+            )
+        }
+    }
+#endif

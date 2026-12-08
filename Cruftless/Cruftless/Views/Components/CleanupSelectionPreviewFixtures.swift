@@ -202,10 +202,9 @@
                         reclaimableBytes: 2_500_000_000
                     ),
                     status: .partiallyFailed(reason: "Some files remained in use"),
-                    freedBytes: 1_800_000_000,
-                    spaceSettle: .capped
+                    freedBytes: 1_800_000_000
                 )
-            ])
+            ], spaceSettle: .capped)
             session.freeSpaceDelta = FreeSpaceDelta(before: 1_600_000_000, after: 5_966_000_000)
             return model
         }

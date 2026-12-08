@@ -45,6 +45,25 @@ import SwiftUI
         .batch(items, confirmLabel: confirmLabel)
     }
 
+    #Preview("Review: whole location, mostly clones") {
+        let target = previewPathTarget(
+            name: "DerivedData",
+            tier: .regen,
+            consequence: "Xcode rebuilds indexes and intermediates on the next build.",
+            reclaimableBytes: 12_000_000_000
+        )
+        return ReviewView(
+            plan: PreviewFixtures.wholeLocationPlan(
+                [target],
+                estimatedFreeableBytes: 1_400_000_000,
+                freeableBytesByTargetID: [target.id: 1_400_000_000]
+            ),
+            onConfirm: {},
+            onCancel: {}
+        )
+        .frame(width: PopoverMetrics.width)
+    }
+
     #Preview("Review: regular") {
         ReviewView(
             plan: previewPlan([

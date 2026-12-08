@@ -28,6 +28,7 @@ public enum DeletionPlanner {
 
         let pathGuard = PathGuard(roots: location.resolveRoots(), protectedPaths: context.protectedPaths)
         var targets: [DeletionTarget] = []
+        var freeableByTarget: [String: Int64] = [:]
         for root in entry.roots {
             if location.isCustomRoot(root.url) {
                 try targets.append(contentsOf: customRootTargets(
@@ -39,19 +40,24 @@ public enum DeletionPlanner {
                 ))
                 continue
             }
-            try targets.append(defaultRootTarget(
+            let target = try defaultRootTarget(
                 root,
                 entry: entry,
                 pathGuard: pathGuard,
                 context: context
-            ))
+            )
+            targets.append(target)
+            freeableByTarget[target.id] = root.freeableBytes
         }
 
         try rejectOverlaps(among: targets)
+        // Allocated bytes stay on each target; the clone-aware figure is Review's estimate only.
         let plan = DeletionPlan.plannedBatch(
             targets,
             affectedLocationIds: [location.id],
-            policyGeneration: context.policyGeneration
+            policyGeneration: context.policyGeneration,
+            estimatedFreeableBytes: entry.eligibleFreeableBytes,
+            freeableBytesByTargetID: freeableByTarget
         )
         guard !plan.isEmpty else {
             throw DeletionPlanningError.nothingToPlan(title: location.title)

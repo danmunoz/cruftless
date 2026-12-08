@@ -11,9 +11,24 @@ public struct DeletionPlan: Sendable, Hashable {
     public let simulatorToolchainGeneration: UUID?
     package let isPlannerAuthorized: Bool
     package let gradleCacheRiskAcknowledgement: GradleCacheRiskAcknowledgement?
+    /// Clone-aware bytes a whole-location clear frees; nil when the plan only knows allocated sizes.
+    public let estimatedFreeableBytes: Int64?
+    /// Clone-aware bytes per target id, for the targets that know theirs.
+    public let freeableBytesByTargetID: [String: Int64]
 
+    /// Allocated bytes of every target: what the executor's partial-failure accounting compares against.
     public var totalReclaimableBytes: Int64 {
         items.reduce(0) { $0 + $1.reclaimableBytes }
+    }
+
+    /// The figure Review shows as the space this plan returns.
+    public var expectedFreedBytes: Int64 {
+        estimatedFreeableBytes ?? totalReclaimableBytes
+    }
+
+    /// The figure Review shows beside one target.
+    public func expectedFreedBytes(for target: DeletionTarget) -> Int64 {
+        freeableBytesByTargetID[target.id] ?? target.reclaimableBytes
     }
 
     public var isEmpty: Bool {
@@ -40,7 +55,9 @@ public struct DeletionPlan: Sendable, Hashable {
         policyGeneration: UInt64 = 0,
         simulatorToolchainGeneration: UUID? = nil,
         isPlannerAuthorized: Bool = false,
-        gradleCacheRiskAcknowledgement: GradleCacheRiskAcknowledgement? = nil
+        gradleCacheRiskAcknowledgement: GradleCacheRiskAcknowledgement? = nil,
+        estimatedFreeableBytes: Int64? = nil,
+        freeableBytesByTargetID: [String: Int64] = [:]
     ) {
         self.items = items
         self.confirmLabel = confirmLabel
@@ -49,6 +66,10 @@ public struct DeletionPlan: Sendable, Hashable {
         self.simulatorToolchainGeneration = simulatorToolchainGeneration
         self.isPlannerAuthorized = isPlannerAuthorized
         self.gradleCacheRiskAcknowledgement = gradleCacheRiskAcknowledgement
+        let allocated = items.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
+        self.estimatedFreeableBytes = estimatedFreeableBytes.map { min(max(0, $0), allocated) }
+        let targetIDs = Set(items.map(\.id))
+        self.freeableBytesByTargetID = freeableBytesByTargetID.filter { targetIDs.contains($0.key) }
     }
 
     /// Creates a plan for a single explicitly chosen target (supports flagged items).
@@ -125,7 +146,9 @@ public struct DeletionPlan: Sendable, Hashable {
         confirmLabel: String = "Delete Permanently",
         affectedLocationIds: Set<String> = [],
         policyGeneration: UInt64 = 0,
-        simulatorToolchainGeneration: UUID? = nil
+        simulatorToolchainGeneration: UUID? = nil,
+        estimatedFreeableBytes: Int64? = nil,
+        freeableBytesByTargetID: [String: Int64] = [:]
     ) -> DeletionPlan {
         let plan = batch(
             targets,
@@ -139,7 +162,9 @@ public struct DeletionPlan: Sendable, Hashable {
             affectedLocationIds: affectedLocationIds,
             policyGeneration: policyGeneration,
             simulatorToolchainGeneration: simulatorToolchainGeneration,
-            isPlannerAuthorized: true
+            isPlannerAuthorized: true,
+            estimatedFreeableBytes: estimatedFreeableBytes,
+            freeableBytesByTargetID: freeableBytesByTargetID
         )
     }
 }

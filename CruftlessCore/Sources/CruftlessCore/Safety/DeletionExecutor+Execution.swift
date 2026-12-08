@@ -4,8 +4,10 @@ extension DeletionExecutor {
     /// Executes all items in the plan sequentially, collecting per-item outcomes.
     ///
     /// - Parameter stopRequest: Once requested, the item in progress finishes and every later item is not attempted.
+    /// - Parameter settleExpectation: What the plan's `simctl` targets can return, for the one settle wait after the last of them.
     public func execute(
         _ plan: DeletionPlan,
+        settleExpectation: SpaceSettleExpectation = .unmeasured,
         stopRequest: DeletionStopRequest? = nil,
         onProgress: (@Sendable (DeletionProgress) -> Void)? = nil,
         onItemEvent: (@Sendable (DeletionItemEvent) -> Void)? = nil
@@ -44,8 +46,8 @@ extension DeletionExecutor {
 
         return await executeItems(
             plan,
+            settleExpectation: settleExpectation,
             admission: admission,
-            hasSimulatorMutation: hasSimulatorMutation,
             stopRequest: stopRequest,
             onItemEvent: onItemEvent
         )
@@ -53,13 +55,14 @@ extension DeletionExecutor {
 
     private func executeItems(
         _ plan: DeletionPlan,
+        settleExpectation: SpaceSettleExpectation,
         admission: (locationIDs: Set<String>, gradleAcknowledgement: GradleCacheRiskAcknowledgement?),
-        hasSimulatorMutation: Bool,
         stopRequest: DeletionStopRequest?,
         onItemEvent: (@Sendable (DeletionItemEvent) -> Void)?
     ) async -> DeletionResult {
         var outcomes: [ItemOutcome] = []
         outcomes.reserveCapacity(plan.items.count)
+        var settle = PlanSettle(lastIndex: plan.items.lastIndex(where: \.settlesFreeSpace))
         for (index, item) in plan.items.enumerated() {
             guard plan.policyGeneration == policyGenerationAuthority.currentGeneration else {
                 for (offset, skipped) in plan.items[index...].enumerated() {
@@ -76,6 +79,9 @@ extension DeletionExecutor {
                 continue
             }
             onItemEvent?(.started(index: index))
+            if item.settlesFreeSpace, settle.baselineFreeBytes == nil {
+                settle.baselineFreeBytes = await capacitySampler()
+            }
             let outcome = await executeSingle(
                 item,
                 affectedLocationIds: plan.affectedLocationIds,
@@ -83,12 +89,43 @@ extension DeletionExecutor {
                 gradleCacheRiskAcknowledgement: admission.gradleAcknowledgement
             )
             outcomes.append(outcome)
+            // The last `simctl` target stays active in Review while the plan's space arrives.
+            if index == settle.lastIndex {
+                await settleFreeSpace(&settle, outcomes: outcomes, expectation: settleExpectation)
+            }
             onItemEvent?(.finished(index: index, outcome: outcome))
         }
-        if hasSimulatorMutation {
+        await settleFreeSpace(&settle, outcomes: outcomes, expectation: settleExpectation)
+        if plan.items.contains(where: Self.isSimulatorMutation) {
             await simulatorExecutor.endToolchainOperation(generation: plan.simulatorToolchainGeneration)
         }
-        return DeletionResult(items: outcomes)
+        return DeletionResult(items: outcomes, spaceSettle: settle.outcome)
+    }
+
+    /// Waits once for the space every succeeded `simctl` target returns, unless it already has.
+    private func settleFreeSpace(
+        _ settle: inout PlanSettle,
+        outcomes: [ItemOutcome],
+        expectation: SpaceSettleExpectation
+    ) async {
+        guard !settle.hasRun, let baseline = settle.baselineFreeBytes else { return }
+        let succeeded = outcomes.filter { $0.status.isSuccess && $0.target.settlesFreeSpace }.map(\.target)
+        guard let last = succeeded.last else { return }
+        settle.hasRun = true
+        settle.outcome = await waitForSpaceToSettle(
+            verb: Self.verb(for: last),
+            targetName: last.name,
+            expectedBytes: expectation.expectedBytes(for: succeeded),
+            baselineFreeBytes: baseline
+        )
+    }
+
+    private static func verb(for target: DeletionTarget) -> DeletionProgress.Verb {
+        switch target {
+        case .simulatorErase: .erase
+        case .runtimeDelete: .remove
+        default: .delete
+        }
     }
 
     private static func skipReason(stopRequest: DeletionStopRequest?) -> NotAttemptedReason? {
@@ -98,10 +135,7 @@ extension DeletionExecutor {
     }
 
     private static func isSimulatorMutation(_ target: DeletionTarget) -> Bool {
-        switch target {
-        case .simulatorErase, .simulatorDelete, .xctestSimulatorDelete, .runtimeDelete: true
-        case .path, .androidAVDDelete, .androidSDKPackageDelete: false
-        }
+        target.settlesFreeSpace
     }
 
     /// The read-only location whose one reviewed item a manager-backed target may remove.
@@ -181,4 +215,12 @@ extension DeletionExecutor {
         )
         return (locationIDs, acknowledgement)
     }
+}
+
+/// The one settle wait a plan runs after its last `simctl` target.
+private struct PlanSettle {
+    let lastIndex: Int?
+    var baselineFreeBytes: Int64?
+    var hasRun = false
+    var outcome: SpaceSettleOutcome?
 }

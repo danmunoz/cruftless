@@ -79,28 +79,27 @@ public struct ItemOutcome: Sendable, Hashable, Identifiable {
 
     public let target: DeletionTarget
     public let status: ItemOutcomeStatus
+    /// The plan's estimate for this item on success, or what a partial failure measured as gone.
     public let freedBytes: Int64
-    /// Space-settle outcome for a successful simctl target.
-    public let spaceSettle: SpaceSettleOutcome?
 
     public init(
         target: DeletionTarget,
         status: ItemOutcomeStatus,
-        freedBytes: Int64,
-        spaceSettle: SpaceSettleOutcome? = nil
+        freedBytes: Int64
     ) {
         self.target = target
         self.status = status
         self.freedBytes = freedBytes
-        self.spaceSettle = spaceSettle
     }
 }
 
 /// The immutable outcome of executing a `DeletionPlan`.
 public struct DeletionResult: Sendable, Hashable {
     public let items: [ItemOutcome]
+    /// How the plan's one wait for `simctl` free space ended; nil when no `simctl` target succeeded.
+    public let spaceSettle: SpaceSettleOutcome?
 
-    /// Bytes that actually came off disk, including the part a partially failed item did manage to remove.
+    /// Allocated bytes of what came off disk, including the part a partially failed item did manage to remove.
     public var totalFreedBytes: Int64 {
         items.reduce(0) { sum, item in
             item.status.isSuccess || item.status.isPartialFailure ? sum + item.freedBytes : sum
@@ -137,7 +136,8 @@ public struct DeletionResult: Sendable, Hashable {
         !items.isEmpty && succeededCount == items.count
     }
 
-    public init(items: [ItemOutcome]) {
+    public init(items: [ItemOutcome], spaceSettle: SpaceSettleOutcome? = nil) {
         self.items = items
+        self.spaceSettle = spaceSettle
     }
 }

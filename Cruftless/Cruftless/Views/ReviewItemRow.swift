@@ -4,6 +4,8 @@ import SwiftUI
 /// One plan item in Review, with its live run state while a plan executes.
 struct ReviewItemRow: View {
     let item: DeletionTarget
+    /// The size shown beside the item: clone-aware when the plan knows it, allocated otherwise.
+    let bytes: Int64
     let state: DeletionItemRunState?
     let phaseDetail: String?
     let showsActionLabel: Bool
@@ -24,7 +26,7 @@ struct ReviewItemRow: View {
 
                     Spacer(minLength: 8)
 
-                    Text(ByteFormatter.format(item.reclaimableBytes))
+                    Text(ByteFormatter.format(bytes))
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)

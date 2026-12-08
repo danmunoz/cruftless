@@ -261,7 +261,6 @@ public actor DeletionExecutor {
         bytes: Int64
     ) async -> ItemOutcome {
         report(DeletionProgress(verb: .erase, targetName: target.name, phase: .mutating))
-        let baselineFree = await capacitySampler()
         do {
             if isBooted {
                 try await simulatorExecutor.shutdownSimulator(udid: udid)
@@ -271,10 +270,7 @@ public actor DeletionExecutor {
             return ItemOutcome(target: target, status: .failed(reason: error.localizedDescription), freedBytes: 0)
         }
         _ = await confirmEraseLanded(udid: udid)
-        let settle = await waitForSpaceToSettle(
-            verb: .erase, targetName: target.name, expectedBytes: bytes, baselineFreeBytes: baselineFree
-        )
-        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes, spaceSettle: settle)
+        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes)
     }
 
     private func executeSimulatorDelete(
@@ -284,7 +280,6 @@ public actor DeletionExecutor {
         bytes: Int64
     ) async -> ItemOutcome {
         report(DeletionProgress(verb: .delete, targetName: target.name, phase: .mutating))
-        let baselineFree = await capacitySampler()
         do {
             if isBooted {
                 try await simulatorExecutor.shutdownSimulator(udid: udid)
@@ -294,10 +289,7 @@ public actor DeletionExecutor {
             return ItemOutcome(target: target, status: .failed(reason: error.localizedDescription), freedBytes: 0)
         }
         _ = await confirmDeviceGone(udid: udid)
-        let settle = await waitForSpaceToSettle(
-            verb: .delete, targetName: target.name, expectedBytes: bytes, baselineFreeBytes: baselineFree
-        )
-        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes, spaceSettle: settle)
+        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes)
     }
 
     private func executeRuntimeDelete(_ target: DeletionTarget, identifier: String, installation: SimRuntimeInstallation?,
@@ -310,16 +302,12 @@ public actor DeletionExecutor {
             )
         }
         report(DeletionProgress(verb: .remove, targetName: target.name, phase: .mutating))
-        let baselineFree = await capacitySampler()
         do {
             // Runtime deletion includes removal confirmation.
             try await simulatorExecutor.deleteRuntime(identifier: identifier, installation: installation)
         } catch {
             return ItemOutcome(target: target, status: .failed(reason: error.localizedDescription), freedBytes: 0)
         }
-        let settle = await waitForSpaceToSettle(
-            verb: .remove, targetName: target.name, expectedBytes: bytes, baselineFreeBytes: baselineFree
-        )
-        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes, spaceSettle: settle)
+        return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes)
     }
 }

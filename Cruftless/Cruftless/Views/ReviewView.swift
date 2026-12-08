@@ -125,7 +125,7 @@ public struct ReviewView: View {
 
     private var summary: some View {
         ReviewReceiptCard(
-            reclaimableBytes: plan.totalReclaimableBytes,
+            reclaimableBytes: plan.expectedFreedBytes,
             currentFreeBytes: currentFreeBytes,
             showsFreeSpace: !isExecuting
         ) {
@@ -133,7 +133,7 @@ public struct ReviewView: View {
                 executionHeader(run)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(ByteFormatter.format(plan.totalReclaimableBytes))
+                    Text(ByteFormatter.format(plan.expectedFreedBytes))
                         .font(.system(size: 22, weight: .semibold))
                         .monospacedDigit()
 
@@ -153,7 +153,7 @@ public struct ReviewView: View {
                 ProgressView().controlSize(.small)
                 Text("Deleting")
                     .font(.system(size: 22, weight: .semibold))
-                Text(ByteFormatter.format(plan.totalReclaimableBytes))
+                Text(ByteFormatter.format(plan.expectedFreedBytes))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -171,7 +171,7 @@ public struct ReviewView: View {
                     .monospacedDigit()
                 Text(isStopRequested
                     ? "Stopping after this item"
-                    : "\(ByteFormatter.format(plan.totalReclaimableBytes)) in total")
+                    : "\(ByteFormatter.format(plan.expectedFreedBytes)) in total")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
@@ -192,6 +192,7 @@ public struct ReviewView: View {
             ForEach(plan.items) { item in
                 ReviewItemRow(
                     item: item,
+                    bytes: plan.expectedFreedBytes(for: item),
                     state: runState(for: item),
                     phaseDetail: progress?.phase.detail,
                     showsActionLabel: showsActionLabels

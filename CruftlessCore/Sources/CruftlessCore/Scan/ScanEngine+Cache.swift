@@ -35,4 +35,22 @@ public extension ScanEngine {
         guard let byRoot = childSizeCache[locationId] else { return [:] }
         return Self.immediateChildSizes(in: byRoot)
     }
+
+    /// What a plan's simulator targets can return, from this session's scan of the one location they belong to.
+    func spaceSettleExpectation(for plan: DeletionPlan) -> SpaceSettleExpectation {
+        let devices = plan.items.filter { $0.simulatorUDID != nil }
+        guard !devices.isEmpty, plan.affectedLocationIds.count == 1, let locationId = plan.affectedLocationIds.first,
+              let byRoot = childSizeCache[locationId] else { return .unmeasured }
+        let exclusive = Self.immediateChildSizes(in: byRoot, measuring: \.exclusiveBytes)
+        var byTarget: [String: Int64] = [:]
+        for device in devices {
+            if let udid = device.simulatorUDID, let bytes = exclusive[udid] {
+                byTarget[device.id] = bytes
+            }
+        }
+        let footprint = cachedCurrentInventory?.entries.first { $0.id == locationId }.map {
+            SpaceSettleExpectation.LocationFootprint(allocatedBytes: $0.reclaimableBytes, freeableBytes: $0.freeableBytes)
+        }
+        return SpaceSettleExpectation(exclusiveBytesByTargetID: byTarget, location: footprint)
+    }
 }

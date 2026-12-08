@@ -10,6 +10,13 @@ import SwiftUI
             .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }
 
+    #Preview("List: Clone-sharing rows sorted by freeable") {
+        let model = AppModel.previewPopulated()
+        model.inventory = PreviewFixtures.cloneSharingInventory
+        return ListView(model: model, onOpenSettings: {})
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
     #Preview("List: First-contact strip") {
         let model = AppModel.previewPopulated()
         model.firstContact = .preview()

@@ -18,7 +18,6 @@ extension DeletionExecutor {
             return ItemOutcome(target: target, status: .failed(reason: "Refused: invalid test simulator target."), freedBytes: 0)
         }
         report(DeletionProgress(verb: .delete, targetName: name, phase: .mutating))
-        let baselineFree = await capacitySampler()
         guard policyGenerationAuthority.withCurrentGeneration(
             policyGeneration,
             affectedLocationIDs: affectedLocationIds,
@@ -41,13 +40,7 @@ extension DeletionExecutor {
         while ContinuousClock.now < deadline {
             let absence = await Self.offCooperativePool { Self.pathAbsence(directory) }
             if absence == .absent {
-                let settle = await waitForSpaceToSettle(
-                    verb: .delete,
-                    targetName: name,
-                    expectedBytes: bytes,
-                    baselineFreeBytes: baselineFree
-                )
-                return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes, spaceSettle: settle)
+                return ItemOutcome(target: target, status: .succeeded, freedBytes: bytes)
             }
             if absence == .indeterminate {
                 return ItemOutcome(

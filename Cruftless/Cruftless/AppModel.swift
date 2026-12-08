@@ -7,6 +7,14 @@ import SwiftUI
 public struct FreeSpaceDelta: Hashable, Sendable {
     public let before: Int64
     public let after: Int64
+    /// False when some target lives on a volume whose space these readings cannot see.
+    public let coversPlan: Bool
+
+    public init(before: Int64, after: Int64, coversPlan: Bool = true) {
+        self.before = before
+        self.after = after
+        self.coversPlan = coversPlan
+    }
 }
 
 @MainActor
@@ -290,44 +298,18 @@ public final class AppModel {
             resumeDeferredScans()
         }
 
+        let coversPlan = FreedSpaceReport.isMeasurable(plan)
+        let settleExpectation = await scanEngine.spaceSettleExpectation(for: plan)
         let before = VolumeCapacity.query().freeBytes
         deletionRun = DeletionRunState(plan: plan)
-        let result = await runStoppable(plan)
+        let result = await runStoppable(plan, settleExpectation: settleExpectation)
         deletionRun?.settle(with: result)
         deletionProgress = nil
-        freeSpaceDelta = FreeSpaceDelta(before: before, after: VolumeCapacity.query().freeBytes)
+        freeSpaceDelta = FreeSpaceDelta(before: before, after: VolumeCapacity.query().freeBytes, coversPlan: coversPlan)
         // Rescans only locations affected by the plan.
         startScan(plan.rescanScope, trigger: .user)
         presentDeletionResult(result, cleanupSessionID: cleanupSessionID)
         deletionRun = nil
-    }
-
-    /// Executes a plan with a stop request the Review footer can trigger.
-    private func runStoppable(_ plan: DeletionPlan) async -> DeletionResult {
-        let stopRequest = DeletionStopRequest()
-        deletionStopRequest = stopRequest
-        isDeletionStopRequested = false
-        defer {
-            deletionStopRequest = nil
-            isDeletionStopRequested = false
-        }
-        return await deletionExecutor.execute(
-            plan,
-            stopRequest: stopRequest,
-            onProgress: { [weak self] progress in
-                Task { @MainActor in self?.deletionProgress = progress }
-            },
-            onItemEvent: { [weak self] event in
-                Task { @MainActor in self?.deletionRun?.apply(event) }
-            }
-        )
-    }
-
-    /// Lets the item in progress finish and skips every item after it.
-    public func stopDeletionAfterCurrentItem() {
-        guard isDeleting, let deletionStopRequest, !isDeletionStopRequested else { return }
-        deletionStopRequest.request()
-        isDeletionStopRequested = true
     }
 
     private func presentDeletionResult(_ result: DeletionResult, cleanupSessionID: String?) {
