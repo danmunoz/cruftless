@@ -13,13 +13,21 @@ enum CleanupSelectionStage: Equatable {
 typealias CleanupSelectionAction = CleanupEligibility.Action
 
 struct CleanupSelectionRow: Identifiable, Hashable {
-    let selectionItem: CleanupSelectionItem
+    /// The Core row this display row shows, which planning takes as is.
+    let eligibility: CleanupEligibility.Row
     let title: String
     let subtitle: String?
     let actionLabel: String?
     let groupTitle: String?
-    let action: CleanupSelectionAction
     var titleTag: RowTitleTag?
+
+    var selectionItem: CleanupSelectionItem {
+        eligibility.item
+    }
+
+    var action: CleanupSelectionAction {
+        eligibility.action
+    }
 
     var id: String {
         selectionItem.id
@@ -181,12 +189,11 @@ extension CleanupSelectionSession {
             ? "Recognized cache · one entry per attempt · \(path)"
             : child.workspace?.selectionSubtitle ?? path
         return CleanupSelectionRow(
-            selectionItem: row.item,
+            eligibility: row,
             title: row.name,
             subtitle: subtitle,
             actionLabel: DesignTokens.actionLabel(for: child.tier),
             groupTitle: nil,
-            action: row.action,
             titleTag: child.isOrphanedProject ? .orphaned : nil
         )
     }
@@ -207,13 +214,12 @@ extension CleanupSelectionSession {
                                        device.deviceSet.kind == .xctest ? "…\(device.udid.suffix(6))" : nil]
         let caption = captionParts.compactMap(\.self).joined(separator: " · ")
         return CleanupSelectionRow(
-            selectionItem: row.item,
+            eligibility: row,
             title: row.name,
             subtitle: row.item.disabledReason ?? caption,
             actionLabel: action,
             groupTitle: unavailable ? "Runtime removed" :
-                (device.deviceSet.kind == .xctest ? "Xcode test simulators" : Naming.runtime(identifier: device.runtime)),
-            action: row.action
+                (device.deviceSet.kind == .xctest ? "Xcode test simulators" : Naming.runtime(identifier: device.runtime))
         )
     }
 
@@ -221,12 +227,11 @@ extension CleanupSelectionSession {
         let state = runtime.state.isBeingDeleted ? "Removing…" : nil
         let subtitle = [runtime.build, state].compactMap(\.self).joined(separator: " · ")
         return CleanupSelectionRow(
-            selectionItem: row.item,
+            eligibility: row,
             title: row.name,
             subtitle: subtitle,
             actionLabel: "Delete",
-            groupTitle: nil,
-            action: row.action
+            groupTitle: nil
         )
     }
 

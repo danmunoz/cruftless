@@ -12,6 +12,8 @@ extension AppModel {
     enum InitialScanSource: Sendable {
         case launchTimer
         case popover
+        /// A command-line scan, which `AgentScanPolicy` has already admitted.
+        case agent
     }
 
     // MARK: - Entry points

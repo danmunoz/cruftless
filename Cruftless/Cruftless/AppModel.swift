@@ -141,6 +141,8 @@ public final class AppModel {
     var isUninstalling = false
     /// Location IDs measured during this session.
     var scannedLocationIds: Set<String> = []
+    /// When this session last finished a scan of every location.
+    var fullScanRecord = FullScanRecord()
 
     /// The delayed first scan, cancelled if the popover asks for one sooner.
     var launchScanTask: Task<Void, Never>?
@@ -151,6 +153,9 @@ public final class AppModel {
     var isAutomaticScanPaused = false
 
     let inventoryStore: InventoryStore
+
+    /// Cleanup requests from the command line, staged for the user to review.
+    @ObservationIgnored private(set) lazy var agentRequests = AgentRequestCoordinator(model: self)
 
     /// Whether the location still uses restored snapshot data.
     public func isRestored(_ entry: InventoryEntry) -> Bool {
@@ -249,11 +254,7 @@ public final class AppModel {
         onFailure: (String) -> Void
     ) {
         do {
-            let plan = try build(PlanningContext.live(
-                protectedPaths: settings.protectedPathPolicy,
-                policyGeneration: settings.platformGeneration,
-                cloneSharing: cloneSharing
-            ))
+            let plan = try build(livePlanningContext)
             guard !plan.isEmpty else {
                 throw DeletionPlanningError.nothingToPlan(title: "this selection")
             }

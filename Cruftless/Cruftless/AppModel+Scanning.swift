@@ -10,6 +10,7 @@ extension AppModel {
         cancelPreparation()
         planFailure = nil
         scannedLocationIds = []
+        fullScanRecord.reset()
         throttleWake?.cancel()
         throttleWake = nil
         scanScheduler.reset()
@@ -207,6 +208,11 @@ extension AppModel {
         }
 
         scanScheduler.complete(walked: walked(from: scope, touching: scannedIds, catalog: catalog), at: .now)
+        fullScanRecord.recordCompletion(
+            of: scope,
+            generationMatches: settings.platformGeneration == catalog.generation,
+            at: .now
+        )
         scanProgress.reset()
         record(failures: failures, from: scope, touching: scannedIds)
         let affectedIDs: Set<String> = switch scope {

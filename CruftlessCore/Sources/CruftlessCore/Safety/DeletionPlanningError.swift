@@ -60,6 +60,43 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
     case itemNotSelectable(id: String, name: String, reason: String)
     /// A requested item id matches more than one listed item; `id` is for the requester, never the copy.
     case duplicateItem(id: String, name: String)
+    /// The first-run welcome has not finished, so nothing has been scanned for a request to name.
+    case setupPending
+    /// The app is removing its own data.
+    case uninstallInProgress
+    /// A cleanup request from the command line is still staged, under review or running.
+    case agentRequestOpen
+    /// A selection or Review is open in the popover, or kept for when it reopens.
+    case cleanupFlowOpen
+    /// The requested location id is not a tracked location; `id` is for the requester, never the copy.
+    case unknownLocation(id: String)
+    /// The location belongs to a platform turned off in Settings.
+    case locationNotActive(title: String)
+    /// No scan has measured the location yet.
+    case notScanned(title: String)
+    /// The row on screen was restored from the last session, not measured in this one.
+    case measuredLastSession(title: String)
+    /// A scan covering the location is running or queued.
+    case scanPending(title: String)
+    /// The scan produced no item listing for the location.
+    case noListing(title: String)
+    /// The plan does not hold one target for every selected item.
+    case selectionNotVerified
+    /// Planning failed with an error outside this enum.
+    case planningFailed(reason: String)
+
+    /// True for refusals that clear once the running cleanup or open flow ends, which a requester may retry.
+    public var isBusy: Bool {
+        switch self {
+        case .deletionInProgress, .agentRequestOpen, .cleanupFlowOpen: true
+        default: false
+        }
+    }
+
+    /// `error` itself when it is a planning refusal, otherwise `planningFailed` with its description.
+    public init(wrapping error: any Error) {
+        self = (error as? DeletionPlanningError) ?? .planningFailed(reason: error.localizedDescription)
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -129,6 +166,30 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
             "\(name) can't be selected. \(reason)"
         case let .duplicateItem(_, name):
             "\(name) is listed twice in this clear. Rescan and try again."
+        case .setupPending:
+            "Cruftless hasn't finished setup. Open Cruftless once to finish it, then try again."
+        case .uninstallInProgress:
+            "Cruftless is removing its own data and takes no cleanup requests."
+        case .agentRequestOpen:
+            "Another cleanup request is waiting in Cruftless. Try again once it is resolved."
+        case .cleanupFlowOpen:
+            "A cleanup is being selected or reviewed in Cruftless. Try again once it is finished or closed."
+        case .unknownLocation:
+            "Cruftless doesn't track a location by that name. Scan to see the locations it tracks."
+        case let .locationNotActive(title):
+            "\(title) belongs to a platform that is turned off in Cruftless Settings."
+        case let .notScanned(title):
+            "Cruftless hasn't measured \(title) yet. Scan, then try again."
+        case let .measuredLastSession(title):
+            "\(title) shows sizes from the last session. Scan again, then try again."
+        case let .scanPending(title):
+            "\(title) is being measured. Try again when the scan finishes."
+        case let .noListing(title):
+            "Cruftless has no current item list for \(title). Scan again, then try again."
+        case .selectionNotVerified:
+            "Cruftless could not verify every selected item. Refresh and select them again."
+        case let .planningFailed(reason):
+            "This cleanup couldn't be prepared: \(reason)"
         }
     }
 
