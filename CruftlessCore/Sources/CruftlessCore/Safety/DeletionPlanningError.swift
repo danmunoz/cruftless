@@ -50,6 +50,16 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
     case orphanedProjectChanged(name: String)
     /// Some or all of the location lies in a protected area Cruftless has not read, so nothing there can be planned.
     case needsAccess(title: String, need: LocationAccessNeed)
+    /// The location is cleared through its own dedicated steps, never through a selection request.
+    case separateCleanupRoute(title: String)
+    /// The location has no item listing, so only the whole location can be cleared.
+    case wholeLocationOnly(title: String)
+    /// A requested item id is not in the location's current listing; `id` is for the requester, never the copy.
+    case unknownItem(id: String, locationTitle: String)
+    /// A requested item is listed but cannot be selected; `id` is for the requester, never the copy.
+    case itemNotSelectable(id: String, name: String, reason: String)
+    /// A requested item id matches more than one listed item; `id` is for the requester, never the copy.
+    case duplicateItem(id: String, name: String)
 
     public var errorDescription: String? {
         switch self {
@@ -109,6 +119,16 @@ public enum DeletionPlanningError: Error, Sendable, Equatable, LocalizedError {
             need.isNotAllowed
                 ? "\(title) can't be cleared: \(need.summary). Allow Cruftless in System Settings > Privacy & Security, then rescan."
                 : "\(title) can't be cleared until Cruftless has access to \(need.areaNames). Nothing there has been read."
+        case let .separateCleanupRoute(title):
+            "\(title) has its own cleanup steps in Cruftless. Clear it from its screen in the app."
+        case let .wholeLocationOnly(title):
+            "\(title) has no item list, so it can only be cleared as a whole."
+        case let .unknownItem(_, locationTitle):
+            "One requested item is not in the latest scan of \(locationTitle). Rescan and choose from the current list."
+        case let .itemNotSelectable(_, name, reason):
+            "\(name) can't be selected. \(reason)"
+        case let .duplicateItem(_, name):
+            "\(name) is listed twice in this clear. Rescan and try again."
         }
     }
 
