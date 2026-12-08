@@ -193,6 +193,7 @@ extension CleanupSelectionSession {
                 selectionItem: CleanupSelectionItem(
                     id: child.id,
                     reclaimableBytes: child.reclaimableBytes,
+                    freeableBytes: child.freeableBytes,
                     groupID: location.id,
                     isSelectable: selectable,
                     disabledReason: selectable ? nil : reason
@@ -229,7 +230,7 @@ extension CleanupSelectionSession {
     }
 
     private static func deviceRows(
-        _ listing: (devices: [SimDevice], sizes: [String: Int64]),
+        _ listing: (devices: [SimDevice], sizes: [String: ItemSize]),
         protectedPaths: ProtectedPaths
     ) -> [CleanupSelectionRow] {
         listing.devices.map { device in
@@ -256,7 +257,8 @@ extension CleanupSelectionSession {
             return CleanupSelectionRow(
                 selectionItem: CleanupSelectionItem(
                     id: device.id,
-                    reclaimableBytes: listing.sizes[device.udid] ?? 0,
+                    reclaimableBytes: listing.sizes[device.udid]?.allocatedBytes ?? 0,
+                    freeableBytes: listing.sizes[device.udid]?.freeableBytes,
                     groupID: groupID,
                     isSelectable: reason == nil,
                     disabledReason: reason

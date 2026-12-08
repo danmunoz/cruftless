@@ -35,6 +35,15 @@ extension ScanEngine {
         return flattened
     }
 
+    /// Allocated and freeable size of each immediate child, keyed by name, flattened across roots.
+    nonisolated static func immediateChildItemSizes(in byRoot: [String: [String: SizeResult]]) -> [String: ItemSize] {
+        let allocated = immediateChildSizes(in: byRoot)
+        let freeable = immediateChildSizes(in: byRoot, measuring: \.exclusiveBytes)
+        return allocated.reduce(into: [:]) { sizes, child in
+            sizes[child.key] = ItemSize(allocatedBytes: child.value, freeableBytes: freeable[child.key])
+        }
+    }
+
     /// Whether this location's scan depends on the shared runtime lookup.
     nonisolated static func needsRuntimes(_ location: TrackedLocation) -> Bool {
         location.sizeSource == .simulatorRuntimes || location.id == LocationCatalog.simulatorDevices.id || location.id == LocationCatalog
@@ -130,10 +139,10 @@ extension ScanEngine {
         guard case let .devices(devices, sizes) = contents else { return 0 }
         let context = PlanningContext(protectedPaths: protectedPaths)
         return devices.reduce(0) { total, device in
-            guard let size = sizes[device.udid], size > 0 else { return total }
+            guard let size = sizes[device.udid], size.allocatedBytes > 0 else { return total }
             do {
                 _ = try DeletionPlanner.xctestSimulatorDelete(for: device, size: size, context: context)
-                return total + size
+                return total + size.allocatedBytes
             } catch { return total }
         }
     }
@@ -216,7 +225,7 @@ extension ScanEngine {
 
         return .devices(
             deviceLister(runtimeListing, location.id == LocationCatalog.xctestDevices.id ? .xctest() : .ordinary()),
-            sizes: immediateChildSizes(in: context.knownSizes)
+            sizes: immediateChildItemSizes(in: context.knownSizes)
         )
     }
 
@@ -228,7 +237,13 @@ extension ScanEngine {
         let clear = Set(context.accessGate.clearRoots(context.roots.map(\.url)).map(ProtectedPaths.normalize))
         return context.roots
             .filter { clear.contains(ProtectedPaths.normalize($0.url)) }
-            .map { DrillDownProvider.leafEntry(root: $0.url, bytes: $0.allocatedBytes, location: location) }
+            .map {
+                DrillDownProvider.leafEntry(
+                    root: $0.url,
+                    size: ItemSize(allocatedBytes: $0.allocatedBytes, freeableBytes: $0.freeableBytes),
+                    location: location
+                )
+            }
             .sorted { $0.reclaimableBytes > $1.reclaimableBytes }
     }
 }

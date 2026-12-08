@@ -32,6 +32,11 @@
             scannedAt: Date()
         )
 
+        /// A selection plan whose Review total is the items' own freeable sizes added up.
+        static func selectionPlan(_ targets: [DeletionTarget], freeableBytesByTargetID: [String: Int64]) -> DeletionPlan {
+            .plannedBatch(targets, freeableBytesByTargetID: freeableBytesByTargetID)
+        }
+
         /// A whole-location plan whose Review shows the clone-aware estimate beside allocated targets.
         static func wholeLocationPlan(
             _ targets: [DeletionTarget],

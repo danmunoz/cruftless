@@ -30,7 +30,13 @@ public actor AndroidAVDRemoval {
         guard ProtectedPaths.normalize(registryRoot.deletingLastPathComponent()) == ProtectedPaths.normalize(tools.androidUserHome) else {
             throw AndroidAVDRemovalError.refused("Android tools use a different device registry. This device remains read-only.")
         }
-        return AndroidAVDRemovalRequest(identity: identity, tool: tool, displayName: child.name, estimatedBytes: child.reclaimableBytes)
+        return AndroidAVDRemovalRequest(
+            identity: identity,
+            tool: tool,
+            displayName: child.name,
+            estimatedBytes: child.reclaimableBytes,
+            estimatedFreeableBytes: child.freeableBytes
+        )
     }
 
     package func remove(
@@ -146,4 +152,6 @@ public struct AndroidAVDRemovalRequest: Sendable, Hashable {
     public let tool: AndroidCLITool
     public let displayName: String
     public let estimatedBytes: Int64
+    /// What removing this alone frees, for Review; nil when only the allocated size is known.
+    public var estimatedFreeableBytes: Int64?
 }

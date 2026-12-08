@@ -57,7 +57,8 @@ extension DeletionPlanner {
             confirmLabel: "Delete Permanently",
             affectedLocationIds: [location.id],
             policyGeneration: context.policyGeneration,
-            gradleCacheRiskAcknowledgement: acknowledgement
+            gradleCacheRiskAcknowledgement: acknowledgement,
+            freeableBytes: child.freeableBytes
         )
     }
 }

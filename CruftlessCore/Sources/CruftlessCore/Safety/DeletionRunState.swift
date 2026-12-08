@@ -78,7 +78,7 @@ public struct DeletionRunState: Sendable, Equatable {
 
     static func state(for outcome: ItemOutcome) -> DeletionItemRunState {
         switch outcome.status {
-        case .succeeded: .done(freedBytes: outcome.freedBytes)
+        case .succeeded: .done(freedBytes: outcome.estimatedFreeableBytes)
         case let .failed(reason), let .partiallyFailed(reason): .failed(reason: reason)
         case let .notAttempted(reason): .skipped(reason: reason.copy)
         }

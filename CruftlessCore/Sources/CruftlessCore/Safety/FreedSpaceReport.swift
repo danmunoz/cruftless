@@ -6,7 +6,7 @@ public struct FreedSpaceReport: Sendable, Equatable {
     public enum Source: Sendable, Equatable {
         /// The change in the startup volume's free space across the run.
         case measured
-        /// The plan's own sizes for what succeeded.
+        /// The plan's freeable estimate for what succeeded.
         case estimated
     }
 
@@ -15,14 +15,13 @@ public struct FreedSpaceReport: Sendable, Equatable {
 
     /// Measured when both readings exist and every target lives in the startup volume's container.
     ///
-    /// A measured figure is capped at the estimate, so space something else freed during the run is never claimed.
+    /// A measured figure is capped at the allocated bytes that came off disk, so space something else freed is never claimed.
     public init(result: DeletionResult, freeBytesBefore: Int64?, freeBytesAfter: Int64?, isMeasurable: Bool) {
-        let estimate = max(0, result.totalFreedBytes)
         if isMeasurable, let before = freeBytesBefore, let after = freeBytesAfter, before > 0, after > 0 {
-            bytes = min(max(0, after - before), estimate)
+            bytes = min(max(0, after - before), max(0, result.totalFreedBytes))
             source = .measured
         } else {
-            bytes = estimate
+            bytes = max(0, result.estimatedFreeableBytes)
             source = .estimated
         }
     }

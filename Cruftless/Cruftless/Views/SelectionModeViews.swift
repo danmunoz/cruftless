@@ -175,7 +175,7 @@ private struct SelectionCheckboxRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(ByteFormatter.format(row.selectionItem.reclaimableBytes))
+                Text(ByteFormatter.format(row.selectionItem.freeableBytes))
                     .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -187,7 +187,7 @@ private struct SelectionCheckboxRow: View {
         .padding(.vertical, 4)
         .help(row.disabledReason ?? row.subtitle ?? row.title)
         .accessibilityLabel(
-            "\(row.accessibilityTitle), \(ByteFormatter.format(row.selectionItem.reclaimableBytes)), \(row.actionLabel ?? "Unavailable")"
+            "\(row.accessibilityTitle), \(ByteFormatter.format(row.selectionItem.freeableBytes)), \(row.actionLabel ?? "Unavailable")"
         )
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityIdentifier("cleanup.selection.row.\(row.id)")
@@ -208,12 +208,12 @@ struct SelectionModeSummary: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(resolution.selectedCount) selected")
                     .font(.system(size: 12, weight: .medium))
-                Text(ByteFormatter.format(resolution.estimatedBytes))
+                Text("about \(ByteFormatter.format(resolution.estimatedBytes))")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            .help("Allocated-size estimate. APFS clones may reduce the space actually freed.")
+            .help(EstimateCopy.selectionHelp)
             Button("Review Selection") { model.reviewCleanupSelection(in: session) }
                 .font(.system(size: 12, weight: .medium))
                 .buttonStyle(.glassProminent)

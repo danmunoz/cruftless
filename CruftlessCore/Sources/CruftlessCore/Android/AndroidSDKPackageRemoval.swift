@@ -37,7 +37,7 @@ public actor AndroidSDKPackageRemoval {
         try await ensureInactive(identity)
         try await ensureNoNestedMounts(identity)
         return AndroidSDKPackageRemovalRequest(identity: identity, tool: tool, displayName: child.name,
-                                               estimatedBytes: child.reclaimableBytes)
+                                               estimatedBytes: child.reclaimableBytes, estimatedFreeableBytes: child.freeableBytes)
     }
 
     package func remove(
@@ -181,6 +181,8 @@ public struct AndroidSDKPackageRemovalRequest: Sendable, Hashable {
     public let tool: AndroidCLITool
     public let displayName: String
     public let estimatedBytes: Int64
+    /// What removing this alone frees, for Review; nil when only the allocated size is known.
+    public var estimatedFreeableBytes: Int64?
 }
 
 public enum AndroidSDKPackageRemovalError: Error, LocalizedError, Sendable, Equatable {

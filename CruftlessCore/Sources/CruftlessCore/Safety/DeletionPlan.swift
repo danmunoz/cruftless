@@ -21,9 +21,9 @@ public struct DeletionPlan: Sendable, Hashable {
         items.reduce(0) { $0 + $1.reclaimableBytes }
     }
 
-    /// The figure Review shows as the space this plan returns.
+    /// The figure Review shows as the space this plan returns: the location's figure for a whole-location clear, else the items' sum.
     public var expectedFreedBytes: Int64 {
-        estimatedFreeableBytes ?? totalReclaimableBytes
+        estimatedFreeableBytes ?? items.reduce(0) { $0 + expectedFreedBytes(for: $1) }
     }
 
     /// The figure Review shows beside one target.
@@ -68,8 +68,11 @@ public struct DeletionPlan: Sendable, Hashable {
         self.gradleCacheRiskAcknowledgement = gradleCacheRiskAcknowledgement
         let allocated = items.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
         self.estimatedFreeableBytes = estimatedFreeableBytes.map { min(max(0, $0), allocated) }
-        let targetIDs = Set(items.map(\.id))
-        self.freeableBytesByTargetID = freeableBytesByTargetID.filter { targetIDs.contains($0.key) }
+        let allocatedByID = Dictionary(items.map { ($0.id, max(0, $0.reclaimableBytes)) }) { first, _ in first }
+        self.freeableBytesByTargetID = freeableBytesByTargetID.reduce(into: [:]) { kept, entry in
+            guard let held = allocatedByID[entry.key] else { return }
+            kept[entry.key] = min(max(0, entry.value), held)
+        }
     }
 
     /// Creates a plan for a single explicitly chosen target (supports flagged items).
@@ -121,7 +124,8 @@ public struct DeletionPlan: Sendable, Hashable {
         affectedLocationIds: Set<String> = [],
         policyGeneration: UInt64 = 0,
         simulatorToolchainGeneration: UUID? = nil,
-        gradleCacheRiskAcknowledgement: GradleCacheRiskAcknowledgement? = nil
+        gradleCacheRiskAcknowledgement: GradleCacheRiskAcknowledgement? = nil,
+        freeableBytes: Int64? = nil
     ) -> DeletionPlan {
         let plan = single(
             target,
@@ -137,7 +141,8 @@ public struct DeletionPlan: Sendable, Hashable {
             policyGeneration: policyGeneration,
             simulatorToolchainGeneration: simulatorToolchainGeneration,
             isPlannerAuthorized: true,
-            gradleCacheRiskAcknowledgement: gradleCacheRiskAcknowledgement
+            gradleCacheRiskAcknowledgement: gradleCacheRiskAcknowledgement,
+            freeableBytesByTargetID: freeableBytes.map { [target.id: $0] } ?? [:]
         )
     }
 

@@ -3,7 +3,10 @@ import Foundation
 /// A stable row identity and current eligibility snapshot for cleanup selection.
 public struct CleanupSelectionItem: Sendable, Hashable, Identifiable {
     public let id: String
+    /// Allocated bytes, which planning hands to the executor.
     public let reclaimableBytes: Int64
+    /// What deleting this item alone frees: the size a row shows and a selection sums.
+    public let freeableBytes: Int64
     public let groupID: String?
     public let isSelectable: Bool
     public let disabledReason: String?
@@ -11,15 +14,21 @@ public struct CleanupSelectionItem: Sendable, Hashable, Identifiable {
     public init(
         id: String,
         reclaimableBytes: Int64,
+        freeableBytes: Int64? = nil,
         groupID: String? = nil,
         isSelectable: Bool,
         disabledReason: String? = nil
     ) {
         self.id = id
         self.reclaimableBytes = max(0, reclaimableBytes)
+        self.freeableBytes = ItemSize(allocatedBytes: reclaimableBytes, freeableBytes: freeableBytes).freeableBytes
         self.groupID = groupID
         self.isSelectable = isSelectable
         self.disabledReason = disabledReason
+    }
+
+    public var size: ItemSize {
+        ItemSize(allocatedBytes: reclaimableBytes, freeableBytes: freeableBytes)
     }
 }
 
@@ -79,7 +88,7 @@ public struct CleanupSelection: Sendable, Equatable {
                 invalid.insert(id)
                 continue
             }
-            bytes += item.reclaimableBytes
+            bytes += item.freeableBytes
         }
         return CleanupSelectionResolution(
             selectedCount: selectedIDs.count,
@@ -91,6 +100,7 @@ public struct CleanupSelection: Sendable, Equatable {
 
 public struct CleanupSelectionResolution: Sendable, Equatable {
     public let selectedCount: Int
+    /// The selected items' own freeable sizes added up: an estimate, low where clones are shared only among them.
     public let estimatedBytes: Int64
     public let invalidIDs: Set<String>
 

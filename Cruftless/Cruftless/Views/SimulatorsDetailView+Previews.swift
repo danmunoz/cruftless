@@ -2,6 +2,8 @@ import CruftlessCore
 import SwiftUI
 
 #if DEBUG
+    import CruftlessFixtures
+
     private extension SimDevice {
         static func fixture(
             udid: String,
@@ -51,7 +53,7 @@ import SwiftUI
             )
         }
 
-        static let sizes: [String: Int64] = [
+        static let sizes: [String: ItemSize] = [
             "1": 6_200_000_000,
             "2": 4_100_000_000,
             "3": 2_800_000_000,
@@ -80,7 +82,7 @@ import SwiftUI
     private extension AppModel {
         static func previewSimulators(
             _ devices: [SimDevice] = SimulatorsPreviewFixtures.devices,
-            sizes: [String: Int64] = SimulatorsPreviewFixtures.sizes
+            sizes: [String: ItemSize] = SimulatorsPreviewFixtures.sizes
         ) -> AppModel {
             .previewDrillDown(
                 .devices(devices, sizes: sizes),
@@ -121,9 +123,30 @@ import SwiftUI
             model: .previewDrillDown(
                 .devices(
                     SimulatorsPreviewFixtures.testClones,
-                    sizes: Dictionary(uniqueKeysWithValues: SimulatorsPreviewFixtures.testClones.map { ($0.udid, Int64(12_200_000_000)) })
+                    sizes: Dictionary(uniqueKeysWithValues: SimulatorsPreviewFixtures.testClones.map {
+                        ($0.udid, ItemSize(allocatedBytes: 12_200_000_000))
+                    })
                 ),
                 for: LocationCatalog.xctestDevices.id
+            )
+        )
+        .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("XCTest clones: shared template and allocated captions") {
+        let clones = (1 ... 12).map { index in
+            SimDevice.fixture(
+                udid: String(format: "00000000-0000-0000-0000-0000000000%02d", index),
+                name: "Clone \(index) of iPhone 18 Pro", runtime: SimulatorsPreviewFixtures.iOS18, state: .shutdown,
+                lastUsedDaysAgo: 1, deviceSet: .xctest()
+            )
+        }
+        return SimulatorsDetailView(
+            location: LocationCatalog.xctestDevices,
+            model: .previewDrillDown(
+                .devices(clones, sizes: Dictionary(uniqueKeysWithValues: clones.map { ($0.udid, PreviewFixtures.clonedTestDeviceSize) })),
+                for: LocationCatalog.xctestDevices.id,
+                entries: [PreviewFixtures.clonedTestDevicesEntry(count: clones.count)]
             )
         )
         .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)

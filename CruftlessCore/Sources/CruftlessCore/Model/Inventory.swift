@@ -5,7 +5,7 @@ public struct Inventory: Sendable, Hashable {
     public let entries: [InventoryEntry]
     public let capacity: VolumeCapacity
     public let scannedAt: Date
-    /// Bytes in recognized Gradle cache children that need per-attempt risk acceptance.
+    /// Freeable bytes in recognized Gradle cache children that need per-attempt risk acceptance.
     public let optInReclaimableBytes: Int64
 
     public var storedBytes: Int64 {

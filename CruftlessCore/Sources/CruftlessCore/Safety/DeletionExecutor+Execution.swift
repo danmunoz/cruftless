@@ -87,7 +87,7 @@ extension DeletionExecutor {
                 affectedLocationIds: plan.affectedLocationIds,
                 policyGeneration: plan.policyGeneration,
                 gradleCacheRiskAcknowledgement: admission.gradleAcknowledgement
-            )
+            ).estimating(plan.freeableBytesByTargetID[item.id])
             outcomes.append(outcome)
             // The last `simctl` target stays active in Review while the plan's space arrives.
             if index == settle.lastIndex {
@@ -99,7 +99,7 @@ extension DeletionExecutor {
         if plan.items.contains(where: Self.isSimulatorMutation) {
             await simulatorExecutor.endToolchainOperation(generation: plan.simulatorToolchainGeneration)
         }
-        return DeletionResult(items: outcomes, spaceSettle: settle.outcome)
+        return DeletionResult(items: outcomes, spaceSettle: settle.outcome, planFreeableBytes: plan.estimatedFreeableBytes)
     }
 
     /// Waits once for the space every succeeded `simctl` target returns, unless it already has.

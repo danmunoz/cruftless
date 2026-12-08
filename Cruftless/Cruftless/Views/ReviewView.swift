@@ -133,6 +133,10 @@ public struct ReviewView: View {
                 executionHeader(run)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("about")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+
                     Text(ByteFormatter.format(plan.expectedFreedBytes))
                         .font(.system(size: 22, weight: .semibold))
                         .monospacedDigit()
@@ -141,6 +145,7 @@ public struct ReviewView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }
+                .help(EstimateCopy.help(for: plan))
             }
         }
     }
@@ -153,7 +158,7 @@ public struct ReviewView: View {
                 ProgressView().controlSize(.small)
                 Text("Deleting")
                     .font(.system(size: 22, weight: .semibold))
-                Text(ByteFormatter.format(plan.expectedFreedBytes))
+                Text("about \(ByteFormatter.format(plan.expectedFreedBytes))")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -171,7 +176,7 @@ public struct ReviewView: View {
                     .monospacedDigit()
                 Text(isStopRequested
                     ? "Stopping after this item"
-                    : "\(ByteFormatter.format(plan.expectedFreedBytes)) in total")
+                    : "about \(ByteFormatter.format(plan.expectedFreedBytes)) in total")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }

@@ -31,18 +31,22 @@ public extension ScanEngine {
     }
 
     /// Sizes of a location's immediate children, keyed by name, flattened across its roots.
-    func childSizes(for locationId: String) -> [String: Int64] {
+    func childSizes(for locationId: String) -> [String: ItemSize] {
         guard let byRoot = childSizeCache[locationId] else { return [:] }
-        return Self.immediateChildSizes(in: byRoot)
+        return Self.immediateChildItemSizes(in: byRoot)
     }
 
-    /// What a plan's simulator targets can return, from this session's scan of the one location they belong to.
+    /// What a plan's simulator targets can return: each device's own freeable bytes, from this session's scan of the
+    /// one location they belong to when there is one, else from the plan; the location's footprint only from the scan.
     func spaceSettleExpectation(for plan: DeletionPlan) -> SpaceSettleExpectation {
         let devices = plan.items.filter { $0.simulatorUDID != nil }
-        guard !devices.isEmpty, plan.affectedLocationIds.count == 1, let locationId = plan.affectedLocationIds.first,
-              let byRoot = childSizeCache[locationId] else { return .unmeasured }
+        guard !devices.isEmpty else { return .unmeasured }
+        var byTarget = plan.freeableBytesByTargetID.filter { id, _ in devices.contains { $0.id == id } }
+        guard plan.affectedLocationIds.count == 1, let locationId = plan.affectedLocationIds.first,
+              let byRoot = childSizeCache[locationId] else {
+            return SpaceSettleExpectation(exclusiveBytesByTargetID: byTarget)
+        }
         let exclusive = Self.immediateChildSizes(in: byRoot, measuring: \.exclusiveBytes)
-        var byTarget: [String: Int64] = [:]
         for device in devices {
             if let udid = device.simulatorUDID, let bytes = exclusive[udid] {
                 byTarget[device.id] = bytes

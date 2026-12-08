@@ -120,7 +120,8 @@ public enum DrillDownProvider: Sendable {
                     staleness: staleness,
                     tier: location.tier,
                     consequence: consequence,
-                    workspace: workspace
+                    workspace: workspace,
+                    freeableBytes: sizeResult.exclusiveBytes
                 )
             )
         }
@@ -154,7 +155,8 @@ public enum DrillDownProvider: Sendable {
             reclaimableBytes: size.allocatedBytes,
             staleness: calculateStaleness(url: root, source: location.stalenessSource, statMtime: mtime),
             tier: location.tier,
-            consequence: defaultConsequence(for: location, name: root.lastPathComponent)
+            consequence: defaultConsequence(for: location, name: root.lastPathComponent),
+            freeableBytes: size.exclusiveBytes
         )
     }
 
@@ -193,7 +195,8 @@ public enum DrillDownProvider: Sendable {
                         reclaimableBytes: sizeResult.allocatedBytes,
                         staleness: staleness,
                         tier: .irreversible,
-                        consequence: "Deletes the dSYMs for this build. Crash reports from it can never be symbolicated again."
+                        consequence: "Deletes the dSYMs for this build. Crash reports from it can never be symbolicated again.",
+                        freeableBytes: sizeResult.exclusiveBytes
                     )
                 )
             }
@@ -294,17 +297,18 @@ public enum DrillDownProvider: Sendable {
 
 extension DrillDownProvider {
     /// A root measured by the scan, listed as one row with the size the scan recorded.
-    static func leafEntry(root: URL, bytes: Int64, location: TrackedLocation) -> ChildEntry {
+    static func leafEntry(root: URL, size: ItemSize, location: TrackedLocation) -> ChildEntry {
         var statBuf = stat()
         let mtime = lstat(ProtectedPaths.normalize(root), &statBuf) == 0 ? statBuf.st_mtimespec : timespec()
         return ChildEntry(
             id: "\(location.id)-\(ProtectedPaths.normalize(root))",
             name: root.lastPathComponent,
             url: root,
-            reclaimableBytes: bytes,
+            reclaimableBytes: size.allocatedBytes,
             staleness: calculateStaleness(url: root, source: location.stalenessSource, statMtime: mtime),
             tier: location.tier,
-            consequence: location.consequence
+            consequence: location.consequence,
+            freeableBytes: size.freeableBytes
         )
     }
 }

@@ -55,9 +55,12 @@ public struct ResultView: View {
         )
     }
 
-    /// True when the item sizes below add up to well more than the space that came back.
-    private var itemSizesExceedMeasured: Bool {
-        freedSpace.source == .measured && freedSpace.bytes < result.totalFreedBytes * 9 / 10
+    /// True when the item estimates below differ from the space that came back by more than a tenth, either way.
+    private var itemSizesDifferFromMeasured: Bool {
+        let itemsTotal = result.items.reduce(Int64(0)) { sum, item in
+            item.status.isSuccess || item.status.isPartialFailure ? sum + item.estimatedFreeableBytes : sum
+        }
+        return freedSpace.source == .measured && abs(freedSpace.bytes - itemsTotal) * 10 > max(itemsTotal, freedSpace.bytes)
     }
 
     /// True when anything in the batch was not a clean success: a real failure or an item the run never reached.
@@ -152,10 +155,11 @@ public struct ResultView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if itemSizesExceedMeasured {
+            if itemSizesDifferFromMeasured {
                 Text(
-                    "Item sizes are estimates. The total above is the free space that came back, "
-                        + "which is less when items are clones sharing their space."
+                    "Item sizes are estimates of what each frees alone. The total above is the free space that came back, "
+                        + "which is more when deleted items shared clones with each other and less when they shared them with "
+                        + "something kept."
                 )
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -187,7 +191,7 @@ public struct ResultView: View {
 
                     Spacer(minLength: 8)
 
-                    Text(item.status.isSuccess || item.status.isPartialFailure ? ByteFormatter.format(item.freedBytes) : "-")
+                    Text(item.status.isSuccess || item.status.isPartialFailure ? ByteFormatter.format(item.estimatedFreeableBytes) : "-")
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -354,6 +358,30 @@ public struct ResultView: View {
         ResultView(
             result: DeletionResult(
                 items: (1 ... 12).map { previewOutcome("iPhone 17 Pro test \($0)", .succeeded, 23_000_000_000) },
+                spaceSettle: .settled
+            ),
+            freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 42_500_000_000),
+            onDone: {}
+        )
+        .frame(width: PopoverMetrics.width)
+        .frame(minHeight: PopoverMetrics.contentMinHeight, maxHeight: PopoverMetrics.height)
+    }
+
+    // The same clones with per-item estimates: each row shows what it frees alone, and the shared template came back too.
+    #Preview("Result: clones with per-item estimates") {
+        ResultView(
+            result: DeletionResult(
+                items: (1 ... 12).map { index in
+                    ItemOutcome(
+                        target: .simulatorDelete(
+                            udid: "\(index)", name: "iPhone 17 Pro test \(index)", isBooted: false, consequence: "",
+                            reclaimableBytes: PreviewFixtures.clonedTestDeviceSize.allocatedBytes
+                        ),
+                        status: .succeeded,
+                        freedBytes: PreviewFixtures.clonedTestDeviceSize.allocatedBytes,
+                        estimatedFreeableBytes: PreviewFixtures.clonedTestDeviceSize.freeableBytes
+                    )
+                },
                 spaceSettle: .settled
             ),
             freeSpaceDelta: FreeSpaceDelta(before: 2_500_000_000, after: 42_500_000_000),

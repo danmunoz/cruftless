@@ -8,7 +8,8 @@ public extension DeletionPlanner {
             throw DeletionPlanningError.unavailable(title: request.displayName, reason: error.localizedDescription)
         }
         return .plannedSingle(.androidAVDDelete(request), confirmLabel: "Delete Device",
-                              affectedLocationIds: [LocationCatalog.androidAVDs.id], policyGeneration: context.policyGeneration)
+                              affectedLocationIds: [LocationCatalog.androidAVDs.id], policyGeneration: context.policyGeneration,
+                              freeableBytes: request.estimatedFreeableBytes)
     }
 }
 
@@ -20,6 +21,7 @@ public extension DeletionPlanner {
             throw DeletionPlanningError.unavailable(title: request.displayName, reason: error.localizedDescription)
         }
         return .plannedSingle(.androidSDKPackageDelete(request), confirmLabel: "Remove Package",
-                              affectedLocationIds: [LocationCatalog.androidSDK.id], policyGeneration: context.policyGeneration)
+                              affectedLocationIds: [LocationCatalog.androidSDK.id], policyGeneration: context.policyGeneration,
+                              freeableBytes: request.estimatedFreeableBytes)
     }
 }

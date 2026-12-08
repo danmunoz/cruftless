@@ -28,8 +28,15 @@ public struct SimulatorsDetailView: View {
     }
 
     /// A device directory is named for its UDID, so the scan's per-child breakdown is already a per-device size table.
-    private var sizes: [String: Int64] {
+    private var sizes: [String: ItemSize] {
         contents?.devices?.sizes ?? [:]
+    }
+
+    /// The row's freeable size, with the part clones share between devices listed once; the devices' sum for a restored row.
+    private var sizeBreakdown: DetailSizeBreakdown {
+        let entry = model.inventory?.entries.first { $0.id == location.id }
+        let rowBytes = entry.flatMap { $0.isUnavailable || model.isRestored($0) ? nil : $0.freeableBytes }
+        return DetailSizeBreakdown(items: devices.map { sizes[$0.udid] ?? .zero }, locationFreeableBytes: rowBytes)
     }
 
     #if DEBUG
@@ -107,6 +114,10 @@ public struct SimulatorsDetailView: View {
                     }
                 }
             }
+
+            if sizeBreakdown.showsSharedLine {
+                SharedBetweenItemsRow(bytes: sizeBreakdown.sharedBetweenItemsBytes)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 8)
@@ -128,14 +139,6 @@ public struct SimulatorsDetailView: View {
         .padding(.horizontal, PopoverMetrics.rowInset)
         .padding(.top, 10)
         .padding(.bottom, 2)
-    }
-
-    private func total(of group: [SimDevice]) -> Int64 {
-        group.reduce(0) { $0 + (sizes[$1.udid] ?? 0) }
-    }
-
-    private func sizeBytes(for device: SimDevice) -> Int64? {
-        sizes[device.udid]
     }
 
     private func unavailableRow(_ device: SimDevice) -> some View {
@@ -212,6 +215,7 @@ public struct SimulatorsDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            AllocatedSizeCaptionText(size: sizes[device.udid] ?? .zero)
             if let mutationIssue = device.mutationIssue {
                 Text(mutationIssue)
                     .foregroundStyle(.orange)
@@ -235,7 +239,7 @@ public struct SimulatorsDetailView: View {
     @ViewBuilder
     private func bloatGroup(for device: SimDevice) -> some View {
         let paths = bloat[device.udid] ?? []
-        let total = paths.reduce(0) { $0 + $1.allocatedBytes }
+        let total = paths.reduce(0) { $0 + $1.freeableBytes }
 
         VStack(alignment: .leading, spacing: 6) {
             if paths.isEmpty {
@@ -252,7 +256,7 @@ public struct SimulatorsDetailView: View {
                         Text(path.title)
                             .font(.system(size: 12))
                         Spacer(minLength: 8)
-                        Text(ByteFormatter.format(path.allocatedBytes))
+                        Text(ByteFormatter.format(path.freeableBytes))
                             .font(.system(size: 12))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -301,11 +305,19 @@ private extension SimulatorsDetailView {
 
     var detailSummary: DetailSummary? {
         guard let contents, !contents.isUnavailable else { return nil }
-        return DetailSummary(bytes: total(of: devices), count: devices.count, unit: .device)
+        return DetailSummary(bytes: sizeBreakdown.totalBytes, count: devices.count, unit: .device)
     }
 
     var bootedCount: Int {
         devices.count { $0.state.isBooted }
+    }
+
+    func total(of group: [SimDevice]) -> Int64 {
+        group.reduce(0) { $0 + (sizes[$1.udid]?.freeableBytes ?? 0) }
+    }
+
+    func sizeBytes(for device: SimDevice) -> Int64? {
+        sizes[device.udid]?.freeableBytes
     }
 }
 
@@ -336,7 +348,7 @@ private extension SimulatorsDetailView {
 
     /// Planning refusals are shown, not swallowed.
     func plan(_ action: SimulatorDeviceAction, for device: SimDevice) {
-        let size = sizes[device.udid] ?? 0
+        let size = sizes[device.udid] ?? .zero
         model.plan { context in
             let plan: DeletionPlan = switch action {
             case .erase: try DeletionPlanner.simulatorErase(for: device, size: size, context: context)

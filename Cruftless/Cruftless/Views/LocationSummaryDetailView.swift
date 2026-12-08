@@ -1,5 +1,8 @@
 import AppKit
 import CruftlessCore
+#if DEBUG
+    import CruftlessFixtures
+#endif
 import SwiftUI
 
 /// Detail for a location without a child listing: the shared header and strip over a body of facts.
@@ -106,6 +109,16 @@ struct LocationSummaryDetailView: View {
     }
 
     private func rootRow(_ root: RootSize) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            rootLine(root)
+            AllocatedSizeCaptionText(size: ItemSize(allocatedBytes: root.allocatedBytes, freeableBytes: root.freeableBytes))
+                .font(.system(size: 11))
+        }
+        .padding(.horizontal, PopoverMetrics.rowInset)
+        .frame(minHeight: PopoverMetrics.rowHeight)
+    }
+
+    private func rootLine(_ root: RootSize) -> some View {
         HStack(spacing: PopoverMetrics.rowSpacing) {
             Text(root.url.path(percentEncoded: false))
                 .font(.system(size: 11, design: .monospaced))
@@ -122,8 +135,6 @@ struct LocationSummaryDetailView: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, PopoverMetrics.rowInset)
-        .frame(minHeight: PopoverMetrics.rowHeight)
     }
 
     @ViewBuilder
@@ -149,6 +160,16 @@ struct LocationSummaryDetailView: View {
 #if DEBUG
     #Preview("Summary detail: SwiftPM cache") {
         LocationSummaryDetailView(location: LocationCatalog.swiftPMCache, model: .previewPopulated(), backTitle: "Overview")
+            .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
+    }
+
+    #Preview("Summary detail: clones with an allocated caption") {
+        let model = AppModel.previewDrillDown(
+            .children([]),
+            for: LocationCatalog.previewsCache.id,
+            entries: [PreviewFixtures.clonedPreviewsCacheEntry]
+        )
+        return LocationSummaryDetailView(location: LocationCatalog.previewsCache, model: model, backTitle: "Overview")
             .frame(width: PopoverMetrics.width, height: PopoverMetrics.height)
     }
 

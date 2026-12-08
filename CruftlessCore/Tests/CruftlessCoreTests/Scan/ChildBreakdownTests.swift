@@ -81,15 +81,15 @@ struct ChildBreakdownTests {
 
         let sizes = await engine.childSizes(for: "testLocation")
         #expect(sizes.count == 2)
-        #expect(sizes["ProjectA"] ?? 0 > 0)
-        #expect(sizes["ProjectB"] ?? 0 > 0)
+        #expect(sizes["ProjectA"]?.allocatedBytes ?? 0 > 0)
+        #expect(sizes["ProjectB"]?.allocatedBytes ?? 0 > 0)
 
         let children = await engine.children(of: "testLocation", catalog: [location])
         #expect(children.count == 2)
         #expect(children.map(\.reclaimableBytes).allSatisfy { $0 > 0 })
 
         for child in children {
-            #expect(child.reclaimableBytes == sizes[child.name])
+            #expect(child.size == sizes[child.name])
         }
     }
 

@@ -240,11 +240,11 @@ extension AppModel {
         plan { context in
             switch session.location.id {
             case LocationCatalog.simulatorDevices.id, LocationCatalog.xctestDevices.id:
-                let devices = try rows.map { row -> (device: SimDevice, size: Int64) in
+                let devices = try rows.map { row -> (device: SimDevice, size: ItemSize) in
                     guard case let .device(device) = row.action else {
                         throw DeletionPlanningError.notDeletable(title: row.title)
                     }
-                    return (device, row.selectionItem.reclaimableBytes)
+                    return (device, row.selectionItem.size)
                 }
                 return try DeletionPlanner.simulatorDevices(devices, context: context)
             case LocationCatalog.simulatorRuntimes.id:
