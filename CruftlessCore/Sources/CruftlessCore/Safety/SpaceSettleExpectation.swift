@@ -13,16 +13,34 @@ public struct SpaceSettleExpectation: Sendable, Hashable {
         }
     }
 
+    /// What a set of device targets frees together, with the clones shared among them counted once.
+    public struct ExactSelection: Sendable, Hashable {
+        public let targetIDs: Set<String>
+        public let freeableBytes: Int64
+
+        public init(targetIDs: Set<String>, freeableBytes: Int64) {
+            self.targetIDs = targetIDs
+            self.freeableBytes = max(0, freeableBytes)
+        }
+    }
+
     /// Bytes each device target frees on its own, keyed by target id.
     public let exclusiveBytesByTargetID: [String: Int64]
     public let location: LocationFootprint?
+    /// The plan's exact figure for its devices, which counts only when every one of them succeeded.
+    public let exactSelection: ExactSelection?
 
     /// Knows nothing about device targets: only a runtime's reported size counts.
     public static let unmeasured = SpaceSettleExpectation()
 
-    public init(exclusiveBytesByTargetID: [String: Int64] = [:], location: LocationFootprint? = nil) {
+    public init(
+        exclusiveBytesByTargetID: [String: Int64] = [:],
+        location: LocationFootprint? = nil,
+        exactSelection: ExactSelection? = nil
+    ) {
         self.exclusiveBytesByTargetID = exclusiveBytesByTargetID
         self.location = location
+        self.exactSelection = exactSelection
     }
 
     /// A floor of what the succeeded targets return, never more than they hold.
@@ -54,6 +72,10 @@ public struct SpaceSettleExpectation: Sendable, Hashable {
         if let location, deviceAllocated > 0 {
             let leftBehind = max(0, location.allocatedBytes - deviceAllocated)
             deviceFloor = max(deviceFloor, location.freeableBytes - leftBehind - eraseResidue)
+        }
+        let succeededIDs = Set(succeeded.filter { $0.simulatorUDID != nil }.map(\.id))
+        if let exactSelection, !exactSelection.targetIDs.isEmpty, exactSelection.targetIDs == succeededIDs {
+            deviceFloor = max(deviceFloor, exactSelection.freeableBytes - eraseResidue)
         }
         return min(max(0, runtimeBytes + deviceFloor), held)
     }
