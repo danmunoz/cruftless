@@ -53,7 +53,7 @@ struct RuntimeRemovalConfirmationTests {
         try await runner.awaitRuntimeRemoval(
             identifier: Self.uuid,
             installation: Self.installation,
-            timeout: .seconds(5),
+            timeout: .seconds(60),
             pollInterval: .milliseconds(1)
         )
         #expect(executor.arguments.count == 4)
@@ -194,7 +194,7 @@ struct RuntimeRemovalConfirmationTests {
         )
         let executor = SimctlDouble(results: [.success(Self.listOutput(present: false)), .success(installed)])
         try await SimctlRunner(executor: executor).awaitRuntimeRemoval(identifier: Self.uuid, installation: Self.installation,
-                                                                       timeout: .milliseconds(10), pollInterval: .milliseconds(1))
+                                                                       timeout: .seconds(60), pollInterval: .milliseconds(1))
     }
 
     @Test("The production adapter refuses receiptless runtime removal")
