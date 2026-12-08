@@ -21,9 +21,34 @@ the [latest release](https://github.com/danmunoz/cruftless/releases/latest).
   environment.
 - Signing, notarization, DMG, or Homebrew cask problems that could let someone
   ship a modified build.
+- Any way for another user, or a process that is not the signed-in user's, to
+  reach the local agent socket, or to make a request delete something without
+  the click in Review. See "Local agent socket" below.
 
 Ordinary bugs, wrong sizes, and missing locations are welcome as
 [public issues](https://github.com/danmunoz/cruftless/issues/new/choose).
+
+## Local agent socket
+
+The app listens on a Unix socket for the `cruftless` command-line client:
+`~/Library/Application Support/Cruftless/Agent/agent.sock` (`agent-debug.sock`
+in Debug builds). The trust model:
+
+- The socket is mode 0600 inside a 0700 directory, and the server refuses a
+  peer whose uid differs from its own (`getpeereid`). Any process of the
+  signed-in user can connect, as it could equally run the CLI. A code-signature
+  check of the peer would add no boundary and is not done.
+- The socket path comes from the account database, never `$HOME` or `$TMPDIR`.
+  A stale socket is replaced only if it is a socket of this uid and refuses
+  connections; a live one is left alone.
+- A request names a tracked location and item ids the app listed itself. The
+  app plans and executes. The CLI links no deletion code and never plans.
+- Nothing is deleted without the user's click in the Review step, and the app
+  replans from current state at that click. Flagged items are refused.
+- The requester label ("codex via Terminal") is derived from the peer's process
+  ancestry. It is a hint shown in fixed copy, not an identity.
+- An agent with Accessibility or computer-use permission could click Delete
+  itself. That exposure already exists for the app.
 
 ## How to report
 
