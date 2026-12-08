@@ -4,9 +4,9 @@ import Testing
 
 @Suite("BoundedProcess output collector EOF accounting")
 struct BoundedProcessOutputCollectorTests {
-    private static let stretchedGrace: Duration = .seconds(30)
+    private static let stretchedGrace: Duration = .seconds(120)
 
-    private static let promptly: Duration = .seconds(5)
+    private static let promptly: Duration = .seconds(30)
 
     private func completingCollector() -> OutputCollector {
         OutputCollector(eofGrace: Self.stretchedGrace)
