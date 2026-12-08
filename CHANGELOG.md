@@ -2,12 +2,6 @@
 
 ## [1.6.1]
 
-### Changes
-
-- size rows and selections by what deleting them frees (#28) (1e99e78)
-
-## [Unreleased]
-
 ### Changed
 
 - Rows and the header total show the space clearing each location would
