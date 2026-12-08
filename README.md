@@ -152,10 +152,16 @@ counts hardlinked files once per volume and inode. Each row shows what
 clearing that location would free: blocks shared between APFS clones inside
 the location count once. The total is approximate in both directions:
 compressed clones still count once per copy, and clones shared with another
-location count in neither. Item sizes in a location's detail screen are still
-each item's allocated size. After a deletion, Result shows the change in free
-space it measured. Purgeable space is shown separately because macOS already
-counts it as free.
+location count in neither. Items in a location's detail screen show what
+deleting each one alone would free. Clones shared between items belong to none
+of them, so the screen lists that space once, as "Shared between items", and
+the items plus that line add up to the row. An item that holds much more than
+it frees notes its allocated size and the part it shares with clones.
+Selections and Review read "about" because a selection's total adds each
+item's own figure, which is low when the items share clones among themselves;
+clearing a whole location uses the location's figure instead. After a
+deletion, Result shows the change in free space it measured. Purgeable space
+is shown separately because macOS already counts it as free.
 
 ## Uninstall
 
