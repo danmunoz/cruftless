@@ -16,9 +16,15 @@
   alone frees. Detail lists space clones share between its items once, as
   "Shared between items", so the items add up to the row, and notes the
   allocated size of an item that holds over 1 GB more than it frees.
-- Selection and Review totals read "about", since items that share clones
-  free more together than their own figures add up to. Clearing a whole
-  location still shows the location's figure.
+- A selection's total in Select Items and Review counts clones shared among
+  the selected items once, so twelve test simulators cloned from one another
+  show what deleting them together frees, not what each frees alone. It reads
+  "about" only when it is still an estimate: before this session's scan of the
+  location, or where a location shares too many clones between items to count.
+  Review of one item, or of a whole-location clear that leaves nothing behind,
+  drops "about" too.
+- Detail lists space clones share between items separately from space no
+  listed item holds, such as loose files, as "Not in any item".
 - The Gradle caches opt-in total counts what each cache entry frees on its own.
 
 ### Fixed
@@ -28,6 +34,8 @@
   hour, and the list no longer shows them at many times the space they free.
 - A folder deleted between two simulators in one plan no longer counts toward
   the simulators' space arriving, so the wait no longer ends early.
+- Deleting several cloned test simulators waits for the space they free
+  together, not only for what each frees alone.
 
 ## [1.6.0]
 

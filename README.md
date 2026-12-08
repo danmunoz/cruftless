@@ -155,11 +155,15 @@ compressed clones still count once per copy, and clones shared with another
 location count in neither. Items in a location's detail screen show what
 deleting each one alone would free. Clones shared between items belong to none
 of them, so the screen lists that space once, as "Shared between items", and
-the items plus that line add up to the row. An item that holds much more than
-it frees notes its allocated size and the part it shares with clones.
-Selections and Review read "about" because a selection's total adds each
-item's own figure, which is low when the items share clones among themselves;
-clearing a whole location uses the location's figure instead. After a
+space the row holds outside every listed item, such as loose files, as "Not in
+any item"; the items plus those lines add up to the row. An item that holds
+much more than it frees notes its allocated size and the part it shares with
+clones. A selection's total counts clones shared among the selected items
+once, from the same scan, so it shows without "about"; it falls back to adding
+each item's own figure, and reads "about", when the location has not been
+scanned this session or shares too many clones between items to count. A
+whole-location clear shows the location's figure. Compressed files count in
+full even when cloned, because macOS reports no sharing for them. After a
 deletion, Result shows the change in free space it measured. Purgeable space
 is shown separately because macOS already counts it as free.
 
