@@ -17,12 +17,13 @@ Never use `rm`, `du`, `find`, `xcrun simctl delete` or `xcrun simctl erase` on `
    - `cruftless request '<location>' --items '<id>' '<id>'`
    - `cruftless request '<location>' --select orphaned`
    - `cruftless request '<location>' --all` (only when `requestable` is `all`)
-4. The user approves in the Cruftless menu bar popover. Wait for the command. Never approve it yourself: no clicking, no UI automation, no accessibility or computer-use.
-5. Report `freedBytes` and per-item outcomes from the result. Never report an estimate as freed.
+4. The user approves in the Cruftless menu bar popover. Wait for the command. Never approve it yourself: no clicking, no UI automation, no accessibility or computer-use. Exit 10 means the user approved and Cruftless is still deleting; see the table.
+5. Report `freedBytes` and per-item outcomes from the result. Never report an estimate as freed, and never say anything was deleted before exit 0 or 7.
 
 Pass item ids exactly as listed, single-quoted. They contain paths and `:` or `#`. An unknown id refuses the whole request.
 Keep `--wait-for-slot` plus `--wait` (60 by default) under your shell tool's timeout, so the command returns the request id before the tool gives up.
-Withdraw with `cruftless cancel '<request-id>'`.
+Withdraw with `cruftless cancel '<request-id>'` while staged or under review.
+`request` and `request-status` print each state change to stderr as it happens. Parse stdout only: never pipe `2>&1` into a JSON parser.
 
 ## Exit codes
 
@@ -36,8 +37,9 @@ Withdraw with `cruftless cancel '<request-id>'`.
 | 5 | Expired or cancelled, or an unknown request id | Stop. Ask before requesting again |
 | 6 | App unavailable (not running, setup unfinished, sandbox, version) | Relay the message. Ask the user to open Cruftless |
 | 7 | Ran, but some items did not succeed | Report each item |
-| 8 | Still waiting for the user, or scan queued | Run `cruftless request-status '<request-id>' --wait 60` once. If it is still 8, stop and tell the user the request is waiting in Cruftless |
+| 8 | Waiting for the user to approve, or (for `scan --refresh`) the scan is still running | Request: run `cruftless request-status '<request-id>' --wait 60` once. If it is still 8, stop and tell the user the request is waiting for them in Cruftless. Scan: run `cruftless scan` again later |
 | 9 | Busy with another request or cleanup, or a scan is still measuring the location | Run the same `request` once more with `--wait-for-slot 40`, which waits in turn until Cruftless can take it. If it is still 9, stop and tell the user |
+| 10 | The user approved and Cruftless is still deleting | Tell the user it was approved and is in progress. Run `cruftless request-status '<request-id>' --wait 60`, again while it returns 10, for about 10 minutes in all. If it is still 10, stop: tell the user Cruftless is still deleting and the result will show in Cruftless. Do not request again or cancel, and do not report freed bytes |
 
 ## Sandbox setup
 

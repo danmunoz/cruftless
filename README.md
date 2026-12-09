@@ -148,7 +148,10 @@ cruftless skill                             # the agent instructions, for this v
 
 `status` never launches the app. `scan`, `list` and `request` start Cruftless
 in the background if it is not running, once the first-run welcome is done.
-`cruftless --help` lists the exit codes.
+`cruftless --help` lists the exit codes. A `request` that returns while the
+user's approved cleanup is still running exits 10 rather than 8, and
+`request` and `request-status` print each state change to stderr as it
+happens, while stdout keeps one final result.
 
 **Install.** The Homebrew cask links `cruftless` onto your `PATH`. For a DMG
 install, open Settings > CLI and Agents and click Install under Command-Line
