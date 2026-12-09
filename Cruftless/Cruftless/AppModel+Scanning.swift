@@ -10,6 +10,7 @@ extension AppModel {
         cancelPreparation()
         planFailure = nil
         scannedLocationIds = []
+        fullScanRecord.reset()
         throttleWake?.cancel()
         throttleWake = nil
         scanScheduler.reset()
@@ -43,6 +44,7 @@ extension AppModel {
         }
 
         pushing { navigationPath.removeAll(where: shouldRemoveRouteAfterPlatformChange) }
+        endSelectionMode()
 
         Task {
             await scanEngine.invalidate(generation: catalog.generation)
@@ -181,7 +183,7 @@ extension AppModel {
     private func run(_ scope: InvalidationScope, catalog: ActiveCatalog) async {
         var tally = ScanTally()
 
-        let tracksProgress = activeScan == .user
+        let tracksProgress = activeScan?.showsProgress == true
         scanProgress.reset()
 
         for await event in await stream(for: scope, catalog: catalog) {
@@ -206,6 +208,11 @@ extension AppModel {
         }
 
         scanScheduler.complete(walked: walked(from: scope, touching: scannedIds, catalog: catalog), at: .now)
+        fullScanRecord.recordCompletion(
+            of: scope,
+            generationMatches: settings.platformGeneration == catalog.generation,
+            at: .now
+        )
         scanProgress.reset()
         record(failures: failures, from: scope, touching: scannedIds)
         let affectedIDs: Set<String> = switch scope {

@@ -127,6 +127,81 @@ part of what you asked for.
   acknowledgement. Cruftless cannot verify that Gradle has stopped using those
   files: a running build may be interrupted, and offline builds may fail.
 
+## Command line for agents
+
+`cruftless` is a small command-line client for coding agents such as Claude
+Code and Codex. It reads what Cruftless already measured and asks you to
+approve a cleanup. It never deletes anything itself: **every deletion still
+needs your click on Delete in the Review step inside the app.** There is no
+`--yes` and no headless mode.
+
+```bash
+cruftless status                            # is Cruftless reachable (never launches it)
+cruftless scan --refresh --json             # one row per tracked location, from a current scan
+cruftless list '<location>' --json          # items in one location, largest first
+cruftless request '<location>' --items '<id>' '<id>'
+cruftless request '<location>' --select orphaned
+cruftless request '<location>' --all        # where the row's allowsAll is true
+cruftless request-status '<request-id>' --wait 60
+cruftless cancel '<request-id>'             # withdraw a request that is not yet executing
+cruftless skill                             # the agent instructions, for this version
+```
+
+`status` never launches the app. `scan`, `list` and `request` start Cruftless
+in the background if it is not running, once the first-run welcome is done.
+Plain `scan` answers at once from the last inventory, which right after launch
+is the previous session's. `scan --refresh` waits for a current scan, and a
+`request` is taken only for a location measured this session.
+`cruftless --help` lists the exit codes. A `request` that returns while the
+user's approved cleanup is still running exits 10 rather than 8, and
+`request` and `request-status` print each state change to stderr as it
+happens, while stdout keeps one final result.
+
+**Install.** The Homebrew cask links `cruftless` onto your `PATH`. For a DMG
+install, open Settings > CLI and Agents and click Install under Command-Line
+Tool. It adds a link in `/opt/homebrew/bin` (or `/usr/local/bin`) when that
+folder is writable, and in `~/.local/bin` otherwise, which your shell may need
+on its `PATH`. Reinstall points the link at the copy of Cruftless you are
+running; Remove deletes only the link.
+
+**Teach your agent.** In the same pane, Install under Agent Skill links the
+bundled skill, `cruftless-xcode-android-cleanup`, into `~/.claude/skills`
+(Claude Code) or `~/.codex/skills` (Codex). The skill stays inside the app and
+updates with it. For other agents,
+print it with `cruftless skill`. Sandboxed agents need the socket allowed. It
+lives at `~/Library/Application Support/Cruftless/Agent/agent.sock`.
+
+- Claude Code: add the socket path to `sandbox.network.allowUnixSockets`, or
+  `cruftless` to `sandbox.excludedCommands`.
+- Codex: set `sandbox_workspace_write.network_access = true`, or use a
+  permission profile with `network.enabled = true` and
+  `unix_sockets = { "<socket path>" = "allow" }`. Codex cannot launch apps from
+  its sandbox, so start Cruftless first.
+
+**Optional hook.** To catch common `rm` calls on these folders, add a `PreToolUse` hook to
+`~/.claude/settings.json`. This is an example, not installed by the app, and
+it is a pattern match rather than a guarantee. It also blocks `git rm` and
+removing a project's own `.gradle` folder. Exit code 2 blocks the call and
+shows the message to the agent. It needs `jq`.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command' | grep -Eq '(^|[[:space:];&|/(])rm[[:space:]].*(Library/Developer|\\.gradle|Library/Android|Library/Caches/Google/AndroidStudio)' && { echo 'Blocked: use the cruftless CLI (run: cruftless skill) instead of rm in Xcode, simulator and Android data folders.' >&2; exit 2; }; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## Privacy
 
 Inventory and cleanup run on your Mac. Cruftless contacts the network only

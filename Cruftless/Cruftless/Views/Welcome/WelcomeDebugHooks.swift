@@ -28,6 +28,7 @@ extension View {
                 guard let name = UserDefaults.standard.string(forKey: DebugLaunch.openSettings) else { return }
                 settings.requestedSettingsSection = switch name {
                 case "access": .access
+                case "agents": .agents
                 case "support": .support
                 case "about": .about
                 default: .general

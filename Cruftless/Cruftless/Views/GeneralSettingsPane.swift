@@ -131,7 +131,7 @@ public struct GeneralSettingsPane: View {
     }
 }
 
-private struct SettingsErrorRow: View {
+struct SettingsErrorRow: View {
     let message: String?
 
     var body: some View {
@@ -143,7 +143,7 @@ private struct SettingsErrorRow: View {
     }
 }
 
-private struct SettingsNoticeRow: View {
+struct SettingsNoticeRow: View {
     let message: String
 
     var body: some View {

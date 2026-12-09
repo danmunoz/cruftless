@@ -83,7 +83,11 @@ private struct SelectionSessionScreen: View {
             }
         case .result:
             if let result = session.result {
-                ResultView(result: result, freeSpaceDelta: session.freeSpaceDelta) {
+                ResultView(
+                    result: result,
+                    freeSpaceDelta: session.freeSpaceDelta,
+                    agentReport: model.agentReportLine(for: result)
+                ) {
                     if isPreviewFixture {
                         session.result = nil
                         session.selection.clear()

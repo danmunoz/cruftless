@@ -74,7 +74,12 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PopoverHeader(title: location.title, subtitle: summary?.text, backTitle: backTitle, onBack: model.pop) {
+            PopoverHeader(
+                title: location.title,
+                subtitle: summary?.text,
+                backTitle: backTitle,
+                onBack: model.pop
+            ) {
                 infoButton
             }
             Hairline()

@@ -10,8 +10,15 @@ public struct MainView: View {
     private let isPreviewFixture: Bool
     @Environment(\.openSettings) private var openSettings
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// The natural height `ReviewView`/`ResultView` last reported through `ContentHeightPreference`.
     @State private var reportedContentHeight: CGFloat = PopoverMetrics.height
+    @State private var stripHeight: CGFloat = AgentRequestStrip.minimumHeight
+    /// True while the pointer is over the popover, which holds strip height changes.
+    @State private var isPointerInside = false
+    /// True from a navigation until the strip next syncs, which lets a held height change through.
+    @State private var hasPendingUserTransition = false
 
     public init(model: AppModel, isPreviewFixture: Bool = false) {
         self.model = model
@@ -19,18 +26,70 @@ public struct MainView: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $model.navigationPath) {
-            ListView(model: model, onOpenSettings: openSettingsWindow)
-                .popoverScreen()
-                .navigationDestination(for: AppRoute.self, destination: screen)
+        VStack(spacing: 0) {
+            if let shownStrip = model.agentRequests.shownStrip {
+                AgentRequestStrip(
+                    state: shownStrip,
+                    onOpen: model.openStagedAgentRequest,
+                    onDismiss: { model.dismissAgentNotice(animation: stripAnimation) }
+                )
+                    .measuringHeight(into: $stripHeight)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    .zIndex(1)
+            }
+            NavigationStack(path: $model.navigationPath) {
+                ListView(model: model, onOpenSettings: openSettingsWindow)
+                    .popoverScreen()
+                    .navigationDestination(for: AppRoute.self, destination: screen)
+            }
         }
         .environment(\.openAccessSettings, OpenAccessSettingsAction(handler: openAccessSettingsWindow))
-        .frame(width: PopoverMetrics.width, height: resolvedHeight)
+        .frame(width: PopoverMetrics.width, height: resolvedHeight, alignment: .top)
         .onPreferenceChange(ContentHeightPreference.self) { reportedContentHeight = $0 }
         .animation(PopoverMetrics.pushAnimation, value: resolvedHeight)
+        .onContinuousHover { phase in
+            let isInside = if case .active = phase { true } else { false }
+            guard isInside != isPointerInside else { return }
+            isPointerInside = isInside
+            if !isInside { syncStrip() }
+        }
+        .onAppear {
+            hasPendingUserTransition = true
+            syncStrip(animated: false)
+        }
+        .onChange(of: model.agentStripState) { previous, next in
+            announce(from: previous, to: next)
+            syncStrip()
+        }
+        .onChange(of: model.navigationPath) { _, _ in
+            hasPendingUserTransition = true
+            syncStrip()
+        }
+        .onChange(of: model.isNavigating) { _, _ in syncStrip() }
         .onDisappear {
             model.popoverDidDisappear()
         }
+    }
+
+    private var stripAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.25)
+    }
+
+    /// Moves the strip toward the model's state; a height change runs in a transaction of its own, never inside a push.
+    private func syncStrip(animated: Bool = true) {
+        let context = AgentRequestStripPresentation.Context(
+            isNavigating: model.isNavigating,
+            isPointerInside: isPointerInside,
+            isUserTransition: hasPendingUserTransition
+        )
+        model.syncAgentStrip(context, animation: animated ? stripAnimation : nil)
+        if !model.isNavigating { hasPendingUserTransition = false }
+    }
+
+    /// Tells VoiceOver about a newly staged request or a new notice, once per change.
+    private func announce(from previous: AgentRequestStripState?, to next: AgentRequestStripState?) {
+        guard model.isPopoverShown, let next, AgentRequestStripPresentation.announces(from: previous, to: next) else { return }
+        AccessibilityNotification.Announcement(AgentRequestNoticeCopy.line(for: next, now: .now).accessibilityLabel).post()
     }
 
     /// The pushed screen for a route.
@@ -55,7 +114,7 @@ public struct MainView: View {
         case let .androidTools(child):
             AndroidToolsSetupView(child: child, model: model)
 
-        case let .review(plan):
+        case let .review(plan, agentRequestID):
             ReviewView(
                 plan: plan,
                 backTitle: backTitle(under: route),
@@ -65,18 +124,17 @@ public struct MainView: View {
                 run: model.deletionRun,
                 currentFreeBytes: model.reviewFreeSpaceBytes,
                 isStopRequested: model.isDeletionStopRequested,
-                onConfirm: {
-                    model.recordReviewCompleted()
-                    await model.executeDeletion(plan: plan)
-                },
+                onConfirm: { await model.executeDeletion(plan: plan, agentRequestID: agentRequestID) },
                 onCancel: model.pop,
-                onStop: model.stopDeletionAfterCurrentItem
+                onStop: model.stopDeletionAfterCurrentItem,
+                onDecline: agentRequestID.map { id in { model.declineAgentRequest(id) } }
             )
 
         case let .result(result):
             ResultView(
                 result: result,
                 freeSpaceDelta: model.freeSpaceDelta,
+                agentReport: model.agentReportLine(for: result),
                 onDone: model.popToRoot
             )
 
@@ -95,15 +153,20 @@ public struct MainView: View {
         SelectionFlowScreen(location: location, screen: screen, model: model, isPreviewFixture: isPreviewFixture)
     }
 
+    /// The popover's height; a content-sized screen grows by the strip within the same cap.
     private var resolvedHeight: CGFloat {
         switch model.navigationPath.last {
         case .review, .result, .selectionReview, .selectionResult:
-            min(max(reportedContentHeight, PopoverMetrics.contentMinHeight), PopoverMetrics.height)
+            min(max(reportedContentHeight, PopoverMetrics.contentMinHeight) + shownStripHeight, PopoverMetrics.height)
         case nil, .detail:
             PopoverMetrics.height
         case .gradleCacheRisk, .selectionRisk, .androidTools:
             PopoverMetrics.height
         }
+    }
+
+    private var shownStripHeight: CGFloat {
+        model.agentRequests.shownStrip == nil ? 0 : stripHeight
     }
 
     /// Title of the screen below `route`: what its back control returns to.

@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `cruftless`, a command-line client for coding agents, embedded in the app at
+  `Contents/Helpers/cruftless`. It reads the inventory Cruftless measured and
+  stages cleanup requests that you approve in the Review step. Nothing is
+  deleted without your click. `cruftless skill` prints agent instructions that
+  match the installed version. It prints each state change of a request to
+  stderr as it happens, and exits 10 when you approved a cleanup that is still
+  running, so an agent never asks you to approve it again.
+- Settings > CLI and Agents installs the `cruftless` command and the agent
+  skill for Claude Code and Codex, only when you click Install. Each is a link
+  into the app, so it updates with Cruftless; Reinstall and Remove are there
+  too. Uninstalling Cruftless removes the links it made.
+
 ## [1.6.1]
 
 ### Changed

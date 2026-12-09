@@ -20,7 +20,7 @@ extension AppModel {
         }
         planningLocationId = location.id
         defer { planningLocationId = nil }
-        let children: [ChildEntry] = if entry.roots.contains(where: { location.isCustomRoot($0.url) }) {
+        let children: [ChildEntry] = if DeletionPlanner.wholeLocationUsesListing(entry) {
             if let listed = drillDowns[location.id]?.children {
                 listed
             } else {
@@ -41,7 +41,7 @@ extension AppModel {
             return
         }
         plan { context in
-            try DeletionPlanner.wholeLocation(entry, context: context.withChildren { _ in children })
+            try buildPlan(for: .wholeLocation(entry, children: children), context: context)
         }
     }
 }

@@ -43,6 +43,8 @@ struct PopoverHeader<Trailing: View>: View {
     let subtitle: Text?
     let backTitle: String
     let onBack: () -> Void
+    /// Binds Esc to Back, for a screen whose footer holds no Cancel.
+    let backOnEscape: Bool
     @ViewBuilder var trailing: Trailing
 
     init(
@@ -50,12 +52,14 @@ struct PopoverHeader<Trailing: View>: View {
         subtitle: Text? = nil,
         backTitle: String,
         onBack: @escaping () -> Void,
+        backOnEscape: Bool = false,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.title = title
         self.subtitle = subtitle
         self.backTitle = backTitle
         self.onBack = onBack
+        self.backOnEscape = backOnEscape
         self.trailing = trailing()
     }
 
@@ -68,6 +72,7 @@ struct PopoverHeader<Trailing: View>: View {
             }
             .buttonStyle(.glass)
             .clipShape(.circle)
+            .keyboardShortcut(backOnEscape ? .cancelAction : nil)
             .help("Back to \(backTitle)")
             .accessibilityLabel("Back to \(backTitle)")
 

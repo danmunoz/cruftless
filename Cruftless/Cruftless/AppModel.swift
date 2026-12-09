@@ -21,7 +21,9 @@ public struct FreeSpaceDelta: Hashable, Sendable {
 @Observable
 public final class AppModel {
     public let settings: SettingsModel
-    public var inventory: Inventory?
+    public var inventory: Inventory? {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
 
     /// How far the scan the user is watching has got.
     public internal(set) var scanProgress = ScanProgress()
@@ -36,12 +38,12 @@ public final class AppModel {
 
     /// True only while a scan someone asked for is running.
     public var isScanning: Bool {
-        activeScan == .user
+        activeScan?.showsProgress == true
     }
 
-    /// True while a filesystem event is being followed up on in the background.
+    /// True while a scan nobody is watching runs: a filesystem event or a command-line request.
     public var isRevalidating: Bool {
-        activeScan == .background
+        activeScan.map { !$0.showsProgress } ?? false
     }
 
     var scanFailures: [String: String] = [:]
@@ -76,9 +78,15 @@ public final class AppModel {
     }
 
     /// What each drill-down screen renders, produced by the scan that measured the location, keyed by location id.
-    public internal(set) var drillDowns: [String: DrillDownContent] = [:]
+    public internal(set) var drillDowns: [String: DrillDownContent] = [:] {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
+
     /// Clone families split between each listing's items, from the walk that produced the listing, keyed by location id.
-    public internal(set) var cloneSharing: [String: CloneSharing] = [:]
+    public internal(set) var cloneSharing: [String: CloneSharing] = [:] {
+        didSet { agentRequests.refreshLiveFigures() }
+    }
+
     /// In-memory selections keyed by tracked location.
     var cleanupSessions: [String: CleanupSelectionSession] = [:]
 
@@ -93,6 +101,9 @@ public final class AppModel {
 
     /// The in-flight cold fetch, so a second click supersedes the first and closing the popover cancels it.
     var prepareTask: Task<Void, Never>?
+
+    /// True while the popover is on screen.
+    public internal(set) var isPopoverShown = false
 
     /// True from the moment a push or pop is requested until its animation has logically completed.
     public internal(set) var isNavigating = false
@@ -141,6 +152,8 @@ public final class AppModel {
     var isUninstalling = false
     /// Location IDs measured during this session.
     var scannedLocationIds: Set<String> = []
+    /// When this session last finished a scan of every location.
+    var fullScanRecord = FullScanRecord()
 
     /// The delayed first scan, cancelled if the popover asks for one sooner.
     var launchScanTask: Task<Void, Never>?
@@ -151,6 +164,14 @@ public final class AppModel {
     var isAutomaticScanPaused = false
 
     let inventoryStore: InventoryStore
+
+    /// Cleanup requests from the command line, staged for the user to review.
+    @ObservationIgnored private(set) lazy var agentRequests: AgentRequestCoordinator = {
+        let coordinator = AgentRequestCoordinator(model: self)
+        coordinator.withdrawReview = { [weak self] id in self?.withdrawAgentReview(id) }
+        coordinator.closeIdleReview = { [weak self] id in self?.dismissAgentScreens(for: id) }
+        return coordinator
+    }()
 
     /// Whether the location still uses restored snapshot data.
     public func isRestored(_ entry: InventoryEntry) -> Bool {
@@ -240,7 +261,7 @@ public final class AppModel {
     }
 
     public func plan(_ build: (PlanningContext) throws -> DeletionPlan) {
-        plan(build, onSuccess: openReview(for:), onFailure: { _ in })
+        plan(build, onSuccess: { openReview(for: $0) }, onFailure: { _ in })
     }
 
     func plan(
@@ -249,11 +270,7 @@ public final class AppModel {
         onFailure: (String) -> Void
     ) {
         do {
-            let plan = try build(PlanningContext.live(
-                protectedPaths: settings.protectedPathPolicy,
-                policyGeneration: settings.platformGeneration,
-                cloneSharing: cloneSharing
-            ))
+            let plan = try build(livePlanningContext)
             guard !plan.isEmpty else {
                 throw DeletionPlanningError.nothingToPlan(title: "this selection")
             }
@@ -264,34 +281,31 @@ public final class AppModel {
         }
     }
 
+    /// Runs a reviewed plan; with `agentRequestID`, the outcome is reported to that request and to no other.
     public func executeDeletion(
         plan: DeletionPlan,
         cleanupSessionID: String? = nil,
-        alreadyAdmitted: Bool = false
+        alreadyAdmitted: Bool = false,
+        agentRequestID: UUID? = nil
     ) async {
+        guard alreadyAdmitted || startAgentExecution(agentRequestID) else { return }
+        let agentRun = agentRequestID.map {
+            AgentExecutionRun(requestID: $0, confirmedItemIDs: agentConfirmedItemIDs(for: $0), plan: plan)
+        }
         guard plan.policyGeneration == settings.platformGeneration else {
-            let message = "Platform selection changed after this review was created. Review the current inventory again."
-            if alreadyAdmitted {
-                isDeleting = false
-                settings.isDeletionExecuting = false
-                resumeDeferredScans()
-            }
-            if let cleanupSessionID, let session = cleanupSessions[cleanupSessionID] {
-                session.notice = message
-                session.reviewPlan = nil
-                session.stage = .selection
-                returnToSelection(session)
-            } else { reportPlanFailure(message) }
+            abandonForPolicyChange(cleanupSessionID: cleanupSessionID, alreadyAdmitted: alreadyAdmitted, agentRun: agentRun)
             return
         }
         guard alreadyAdmitted || !isDeleting else {
+            let message = "Another cleanup is already running. Wait for it to finish before starting this one."
+            if let agentRun { finishAgentExecution(agentRun, .notAttempted(reason: message)) }
             if let cleanupSessionID {
-                cleanupSessions[cleanupSessionID]?.notice =
-                    "Another cleanup is already running. Wait for it to finish before starting this one."
+                cleanupSessions[cleanupSessionID]?.notice = message
             }
             return
         }
         if !alreadyAdmitted {
+            recordReviewCompleted()
             isDeleting = true
             settings.isDeletionExecuting = true
         }
@@ -309,24 +323,48 @@ public final class AppModel {
         deletionRun?.settle(with: result)
         deletionProgress = nil
         freeSpaceDelta = FreeSpaceDelta(before: before, after: VolumeCapacity.query().freeBytes, coversPlan: coversPlan)
+        if let agentRun { finishAgentExecution(agentRun, .ran(result)) }
         // Rescans only locations affected by the plan.
         startScan(plan.rescanScope, trigger: .user)
         presentDeletionResult(result, cleanupSessionID: cleanupSessionID)
         deletionRun = nil
     }
 
-    private func presentDeletionResult(_ result: DeletionResult, cleanupSessionID: String?) {
+    /// The early return for a plan made under other settings, which reports the request as not attempted.
+    private func abandonForPolicyChange(cleanupSessionID: String?, alreadyAdmitted: Bool, agentRun: AgentExecutionRun?) {
+        let message = "Platform selection changed after this review was created. Review the current inventory again."
+        if let agentRun { finishAgentExecution(agentRun, .notAttempted(reason: message)) }
+        if alreadyAdmitted {
+            isDeleting = false
+            settings.isDeletionExecuting = false
+            resumeDeferredScans()
+        }
+        if let cleanupSessionID, let session = cleanupSessions[cleanupSessionID] {
+            session.notice = message
+            session.reviewPlan = nil
+            session.stage = .selection
+            returnToSelection(session)
+        } else { reportPlanFailure(message) }
+    }
+}
+
+/// Where a finished plan's Result goes.
+private extension AppModel {
+    /// Pushes Result, dropping an executing request strip in the same transaction.
+    func presentDeletionResult(_ result: DeletionResult, cleanupSessionID: String?) {
         if let cleanupSessionID, let session = cleanupSessions[cleanupSessionID] {
             session.result = result
             session.freeSpaceDelta = freeSpaceDelta
             session.reviewPlan = nil
             session.stage = .result
             pushing {
+                releaseExecutingAgentStrip()
                 if case .selectionReview = navigationPath.last { navigationPath.removeLast() }
                 push(.selectionResult(session.location))
             }
         } else {
             pushing {
+                releaseExecutingAgentStrip()
                 if case .review = navigationPath.last {
                     navigationPath.removeLast()
                 }

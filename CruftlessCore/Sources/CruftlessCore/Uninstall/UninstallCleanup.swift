@@ -11,6 +11,12 @@ public protocol ReminderClearing: Sendable {
     func removeAllReminders() async
 }
 
+/// Removes the command-line tool and agent skill links that point into the app.
+public protocol UninstallLinkRemoving: Sendable {
+    /// Returns whether any link was removed.
+    func removeLinksForUninstall() throws -> Bool
+}
+
 /// Resets the privacy decisions macOS recorded for a bundle.
 public protocol PrivacyGrantResetting: Sendable {
     func resetAll(bundleIdentifier: String) async throws
@@ -57,12 +63,14 @@ public enum UninstallStep: String, Sendable, CaseIterable {
     case loginItem
     case reminders
     case privacyGrants
+    case commandLineLinks
 
     public var title: String {
         switch self {
         case .loginItem: "Login item"
         case .reminders: "Scan reminders"
         case .privacyGrants: "Privacy permissions"
+        case .commandLineLinks: "Command-line tool and agent skills"
         }
     }
 }
@@ -90,12 +98,13 @@ public struct UninstallStepResult: Sendable, Equatable, Identifiable {
     }
 }
 
-/// Undoes the registrations Cruftless makes with macOS: login item, reminders, and privacy grants.
+/// Undoes the registrations Cruftless makes: login item, reminders, privacy grants, and its command-line links.
 public struct UninstallCleanup: Sendable {
     private let bundleIdentifier: String
     private let loginItem: any LoginItemUnregistering
     private let reminders: any ReminderClearing
     private let privacyGrants: any PrivacyGrantResetting
+    private let links: any UninstallLinkRemoving
     private let accessLedger: AccessLedger
 
     public init(
@@ -103,12 +112,14 @@ public struct UninstallCleanup: Sendable {
         loginItem: any LoginItemUnregistering,
         reminders: any ReminderClearing,
         privacyGrants: any PrivacyGrantResetting = TCCUtilPrivacyGrantResetter(),
+        links: any UninstallLinkRemoving,
         accessLedger: AccessLedger = .shared
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.loginItem = loginItem
         self.reminders = reminders
         self.privacyGrants = privacyGrants
+        self.links = links
         self.accessLedger = accessLedger
     }
 
@@ -138,6 +149,12 @@ public struct UninstallCleanup: Sendable {
             do {
                 try await privacyGrants.resetAll(bundleIdentifier: bundleIdentifier)
                 return .done
+            } catch {
+                return .failed(error.localizedDescription)
+            }
+        case .commandLineLinks:
+            do {
+                return try links.removeLinksForUninstall() ? .done : .nothingToDo
             } catch {
                 return .failed(error.localizedDescription)
             }

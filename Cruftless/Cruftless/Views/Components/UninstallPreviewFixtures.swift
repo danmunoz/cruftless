@@ -39,7 +39,8 @@
             registrations: [
                 UninstallStepResult(step: .loginItem, outcome: .done),
                 UninstallStepResult(step: .reminders, outcome: .done),
-                UninstallStepResult(step: .privacyGrants, outcome: .done)
+                UninstallStepResult(step: .privacyGrants, outcome: .done),
+                UninstallStepResult(step: .commandLineLinks, outcome: .done)
             ],
             files: rows.map { UninstallModel.UninstallFileOutcome(id: $0.id, title: $0.title, failure: nil) }
         )
@@ -48,7 +49,8 @@
             registrations: [
                 UninstallStepResult(step: .loginItem, outcome: .nothingToDo),
                 UninstallStepResult(step: .reminders, outcome: .done),
-                UninstallStepResult(step: .privacyGrants, outcome: .failed("tccutil exited with status 64."))
+                UninstallStepResult(step: .privacyGrants, outcome: .failed("tccutil exited with status 64.")),
+                UninstallStepResult(step: .commandLineLinks, outcome: .nothingToDo)
             ],
             files: [
                 UninstallModel.UninstallFileOutcome(id: "a", title: "Saved scan and Android tools", failure: nil),

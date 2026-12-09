@@ -27,6 +27,8 @@ public struct ReviewView: View {
     public let onCancel: () -> Void
     /// Skips the items after the one in progress; `nil` hides the control.
     public let onStop: (() -> Void)?
+    /// Declines the command-line request this Review belongs to; `nil` hides the control.
+    public let onDecline: (() -> Void)?
 
     @State private var headerHeight: CGFloat = 44
     @State private var contentHeight: CGFloat = 140
@@ -53,7 +55,8 @@ public struct ReviewView: View {
         isStopRequested: Bool = false,
         onConfirm: @escaping () async -> Void,
         onCancel: @escaping () -> Void,
-        onStop: (() -> Void)? = nil
+        onStop: (() -> Void)? = nil,
+        onDecline: (() -> Void)? = nil
     ) {
         self.plan = plan
         self.backTitle = backTitle
@@ -70,11 +73,12 @@ public struct ReviewView: View {
         self.onConfirm = onConfirm
         self.onCancel = onCancel
         self.onStop = onStop
+        self.onDecline = onDecline
     }
 
     public var body: some View {
         VStack(spacing: 0) {
-            PopoverHeader(title: "Review", backTitle: backTitle, onBack: onCancel)
+            PopoverHeader(title: "Review", backTitle: backTitle, onBack: onCancel, backOnEscape: onDecline != nil)
                 .measuringHeight(into: $headerHeight)
                 .disabled(isExecuting)
             Hairline()
@@ -222,6 +226,9 @@ public struct ReviewView: View {
                         .controlSize(.large)
                         .help("Finishes the item being deleted, then skips the rest.")
                         .disabled(isStopRequested || run?.hasPendingItems != true)
+                } else if let onDecline {
+                    AgentDeclineButton(action: onDecline)
+                        .disabled(isExecuting)
                 } else {
                     Button("Cancel", action: onCancel)
                         .buttonStyle(.glass)

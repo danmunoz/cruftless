@@ -12,6 +12,8 @@ extension AppModel {
     enum InitialScanSource: Sendable {
         case launchTimer
         case popover
+        /// A command-line scan, which `AgentScanPolicy` has already admitted.
+        case agent
     }
 
     // MARK: - Entry points
@@ -32,6 +34,8 @@ extension AppModel {
     /// Called every time the popover appears.
     func popoverDidAppear() {
         isNavigating = false
+        isPopoverShown = true
+        agentRequests.popoverVisibilityChanged(isShown: true)
         guard !isUninstalling else { return }
         checkRunningApps()
         startInitialScanIfNeeded(source: .popover)
@@ -53,6 +57,11 @@ extension AppModel {
 
     // MARK: - The first scan of the session
 
+    /// True from launch until the launch timer's scan starts, and false once Low Power Mode holds that scan back.
+    var isLaunchScanDue: Bool {
+        launchScanTask != nil && !hasStartedInitialScan && !isAutomaticScanPaused && !isWelcomePending && !isUninstalling
+    }
+
     func startInitialScanIfNeeded(source: InitialScanSource) {
         guard !hasStartedInitialScan, !isWelcomePending, !isUninstalling else { return }
 
@@ -70,7 +79,7 @@ extension AppModel {
         hasStartedInitialScan = true
         isAutomaticScanPaused = false
         startMonitoring(for: activeCatalog)
-        refreshScan()
+        startScan(.everything, trigger: source == .agent ? .agent : .user)
     }
 
     /// Runs the scan that Low Power Mode held back, once it is turned off.

@@ -31,7 +31,8 @@ enum HeadlessUninstall {
         Task { @MainActor in
             let results = await UninstallCleanup(
                 loginItem: SystemLoginItemUnregistrar(),
-                reminders: UserNotificationReminderCenter()
+                reminders: UserNotificationReminderCenter(),
+                links: CommandLineIntegration()
             ).run()
             for result in results {
                 print("Cruftless: \(result.step.title): \(result.outcome.summary)")

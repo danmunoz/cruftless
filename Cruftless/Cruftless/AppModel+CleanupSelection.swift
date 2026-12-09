@@ -10,7 +10,8 @@ extension AppModel {
         return session
     }
 
-    func synchronizeSelectionSession(_ session: CleanupSelectionSession) {
+    /// Brings a session up to date with the scan's listing; without `startsScan`, a missing listing is left missing.
+    func synchronizeSelectionSession(_ session: CleanupSelectionSession, startsScan: Bool = true) {
         let location = session.location
         let policyChanged = session.policyGeneration != settings.platformGeneration
         if policyChanged {
@@ -51,7 +52,7 @@ extension AppModel {
                     ?? "Cruftless needs a completed scan of this location before it can review a selection.",
                 isRefreshing: false
             )
-            if scanFailures[location.id] == nil, !session.isRefreshing {
+            if startsScan, scanFailures[location.id] == nil, !session.isRefreshing {
                 session.isRefreshing = true
                 if hasStartedInitialScan {
                     rescan(locationIds: [location.id])
@@ -231,6 +232,7 @@ extension AppModel {
         } else {
             popToRoot()
         }
+        reconcileAgentReview()
     }
 
     private func planCleanupRows(_ rows: [CleanupSelectionRow], in session: CleanupSelectionSession) {
@@ -238,39 +240,13 @@ extension AppModel {
             session.notice = DeletionPlanningError.nothingToPlan(title: session.location.title).localizedDescription
             return
         }
+        let selected = rows.map(\.eligibility)
+        let target = CleanupPlanTarget.rows(selected, location: session.location)
         plan { context in
-            switch session.location.id {
-            case LocationCatalog.simulatorDevices.id, LocationCatalog.xctestDevices.id:
-                let devices = try rows.map { row -> (device: SimDevice, size: ItemSize) in
-                    guard case let .device(device) = row.action else {
-                        throw DeletionPlanningError.notDeletable(title: row.title)
-                    }
-                    return (device, row.selectionItem.size)
-                }
-                return try DeletionPlanner.simulatorDevices(devices, context: context)
-            case LocationCatalog.simulatorRuntimes.id:
-                let runtimes = try rows.map { row -> SimRuntime in
-                    guard case let .runtime(runtime) = row.action else {
-                        throw DeletionPlanningError.notDeletable(title: row.title)
-                    }
-                    return runtime
-                }
-                return try DeletionPlanner.simulatorRuntimes(runtimes, context: context)
-            default:
-                let children = try rows.map { row -> ChildEntry in
-                    guard case let .child(child) = row.action else {
-                        throw DeletionPlanningError.notDeletable(title: row.title)
-                    }
-                    return child
-                }
-                guard children.count == rows.count else {
-                    throw DeletionPlanningError.nothingToPlan(title: session.location.title)
-                }
-                return try DeletionPlanner.children(children, in: session.location, context: context)
-            }
+            try buildPlan(for: target, context: context)
         } onSuccess: { plan in
-            guard plan.count == rows.count else {
-                session.notice = "Cruftless could not verify every selected item. Refresh and select them again."
+            guard CleanupPlanTarget.covers(plan, rows: selected) else {
+                session.notice = DeletionPlanningError.selectionNotVerified.localizedDescription
                 return
             }
             self.checkRunningApps()
@@ -309,5 +285,6 @@ extension AppModel {
                 )
             }
         }
+        resumeDeferredAgentApply(affectedLocationIDs: affectedLocationIDs)
     }
 }

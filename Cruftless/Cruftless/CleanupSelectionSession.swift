@@ -10,20 +10,24 @@ enum CleanupSelectionStage: Equatable {
     case result
 }
 
-enum CleanupSelectionAction: Hashable {
-    case child(ChildEntry)
-    case device(SimDevice)
-    case runtime(SimRuntime)
-}
+typealias CleanupSelectionAction = CleanupEligibility.Action
 
 struct CleanupSelectionRow: Identifiable, Hashable {
-    let selectionItem: CleanupSelectionItem
+    /// The Core row this display row shows, which planning takes as is.
+    let eligibility: CleanupEligibility.Row
     let title: String
     let subtitle: String?
     let actionLabel: String?
     let groupTitle: String?
-    let action: CleanupSelectionAction
     var titleTag: RowTitleTag?
+
+    var selectionItem: CleanupSelectionItem {
+        eligibility.item
+    }
+
+    var action: CleanupSelectionAction {
+        eligibility.action
+    }
 
     var id: String {
         selectionItem.id
@@ -170,163 +174,71 @@ extension CleanupSelectionSession {
         contents: DrillDownContent,
         protectedPaths: ProtectedPaths
     ) -> [CleanupSelectionRow] {
-        if let children = contents.children { return childRows(children, location: location, protectedPaths: protectedPaths) }
-        if let listing = contents.devices { return deviceRows(listing, protectedPaths: protectedPaths) }
-        if let runtimes = contents.runtimes { return runtimeRows(runtimes, protectedPaths: protectedPaths) }
-        return []
-    }
-
-    private static func childRows(
-        _ children: [ChildEntry],
-        location: TrackedLocation,
-        protectedPaths: ProtectedPaths
-    ) -> [CleanupSelectionRow] {
-        let cacheRoots = location.id == LocationCatalog.gradleCaches.id ? location.resolveRoots() : []
-        return children.map { child in
-            let recognizedGradle = location.id == LocationCatalog.gradleCaches.id
-                && GradleCacheEntryPolicy.isEligible(child, cacheRoots: cacheRoots)
-            let eligibleGradle = recognizedGradle && !protectedPaths.intersectsCustomProtection(child.url)
-            let reason = childDisabledReason(
-                child,
-                location: location,
-                protectedPaths: protectedPaths,
-                recognizedGradle: recognizedGradle,
-                eligibleGradle: eligibleGradle
-            )
-            let selectable = reason == nil
-            let path = child.url.path(percentEncoded: false)
-            let subtitle = eligibleGradle
-                ? "Recognized cache · one entry per attempt · \(path)"
-                : child.workspace?.selectionSubtitle ?? path
-            return CleanupSelectionRow(
-                selectionItem: CleanupSelectionItem(
-                    id: child.id,
-                    reclaimableBytes: child.reclaimableBytes,
-                    freeableBytes: child.freeableBytes,
-                    groupID: location.id,
-                    isSelectable: selectable,
-                    disabledReason: selectable ? nil : reason,
-                    sharingKey: CloneSharing.key(for: child.url)
-                ),
-                title: displayName(child, location: location),
-                subtitle: subtitle,
-                actionLabel: DesignTokens.actionLabel(for: child.tier),
-                groupTitle: nil,
-                action: .child(child),
-                titleTag: child.isOrphanedProject ? .orphaned : nil
-            )
-        }
-    }
-
-    private static func childDisabledReason(
-        _ child: ChildEntry,
-        location: TrackedLocation,
-        protectedPaths: ProtectedPaths,
-        recognizedGradle: Bool,
-        eligibleGradle: Bool
-    ) -> String? {
-        if child.isFlagged { return "Flagged items can only be reviewed individually." }
-        if recognizedGradle && !eligibleGradle { return "This entry intersects a path you marked as protected." }
-        if !eligibleGradle && (protectedPaths.isProtected(child.url)
-            || protectedPaths.containsProtectedDescendant(in: child.url)) {
-            return "This item or a path inside it is protected."
-        }
-        if eligibleGradle { return nil }
-        if location.mutationPolicy.isReadOnly { return "This location is read-only in Cruftless." }
-        if !location.tier.isDeletable || !child.tier.isDeletable {
-            return "This item can only be revealed or inspected."
-        }
-        return nil
-    }
-
-    private static func deviceRows(
-        _ listing: (devices: [SimDevice], sizes: [String: ItemSize]),
-        protectedPaths: ProtectedPaths
-    ) -> [CleanupSelectionRow] {
-        listing.devices.map { device in
-            let unavailable = device.runtimeAvailability.isConfirmedMissing
-            let groupID = "\(device.deviceSet.id):\(unavailable ? "runtime-removed" : device.runtime)"
-            let protected = protectedPaths.intersectsCustomProtection(device.deviceDirectory)
-                || protectedPaths.containsCustomProtectedPath(in: device.deviceDirectory)
-            let protectionReason: String? = protected ? "This simulator contains a protected path." : nil
-            let availabilityReason: String? = if case let .unknown(reason) = device.runtimeAvailability { reason } else { nil }
-            let reason = device.mutationIssue ?? protectionReason ?? availabilityReason
-            let action = device.deviceSet.kind == .xctest
-                ? (device.state.isShutdown ? "Delete Test Simulator" : nil)
-                : deviceAction(for: device)
-            let stateLabel = unavailable ? "Can't boot" : (device.state.isBooted ? "Booted" : nil)
-            let availabilityLabel: String? = switch device.runtimeAvailability {
-            case .available: nil
-            case let .installedUnavailable(reason): "Runtime installed but unavailable · \(reason)"
-            case .missing: "Runtime removed"
-            case let .unknown(reason): "Runtime status unknown · \(reason)"
+        CleanupEligibility.rows(for: location, contents: contents, protectedPaths: protectedPaths).map { row in
+            switch row.action {
+            case let .child(child): childRow(row, child: child)
+            case let .device(device): deviceRow(row, device: device)
+            case let .runtime(runtime): runtimeRow(row, runtime: runtime)
             }
-            let captionParts: [String?] = [Naming.runtime(identifier: device.runtime), stateLabel, availabilityLabel,
-                                           device.deviceSet.kind == .xctest ? "…\(device.udid.suffix(6))" : nil]
-            let caption = captionParts.compactMap(\.self).joined(separator: " · ")
-            return CleanupSelectionRow(
-                selectionItem: CleanupSelectionItem(
-                    id: device.id,
-                    reclaimableBytes: listing.sizes[device.udid]?.allocatedBytes ?? 0,
-                    freeableBytes: listing.sizes[device.udid]?.freeableBytes,
-                    groupID: groupID,
-                    isSelectable: reason == nil,
-                    disabledReason: reason,
-                    sharingKey: CloneSharing.key(for: device.deviceDirectory)
-                ),
-                title: device.name,
-                subtitle: reason ?? caption,
-                actionLabel: action,
-                groupTitle: unavailable ? "Runtime removed" :
-                    (device.deviceSet.kind == .xctest ? "Xcode test simulators" : Naming.runtime(identifier: device.runtime)),
-                action: .device(device)
-            )
         }
     }
 
-    private static func runtimeRows(_ runtimes: [SimRuntime], protectedPaths: ProtectedPaths) -> [CleanupSelectionRow] {
-        runtimes.map { runtime in
-            let reason = runtimeDisabledReason(runtime, protectedPaths: protectedPaths)
-            let state = runtime.state.isBeingDeleted ? "Removing…" : nil
-            let subtitle = [runtime.build, state].compactMap(\.self).joined(separator: " · ")
-            return CleanupSelectionRow(
-                selectionItem: CleanupSelectionItem(
-                    id: runtime.id,
-                    reclaimableBytes: runtime.sizeBytes,
-                    isSelectable: reason == nil,
-                    disabledReason: reason
-                ),
-                title: runtime.name,
-                subtitle: subtitle,
-                actionLabel: "Delete",
-                groupTitle: nil,
-                action: .runtime(runtime)
-            )
+    private static func childRow(_ row: CleanupEligibility.Row, child: ChildEntry) -> CleanupSelectionRow {
+        let path = child.url.path(percentEncoded: false)
+        let subtitle = row.isEligibleGradleCacheEntry
+            ? "Recognized cache · one entry per attempt · \(path)"
+            : child.workspace?.selectionSubtitle ?? path
+        return CleanupSelectionRow(
+            eligibility: row,
+            title: row.name,
+            subtitle: subtitle,
+            actionLabel: DesignTokens.actionLabel(for: child.tier),
+            groupTitle: nil,
+            titleTag: child.isOrphanedProject ? .orphaned : nil
+        )
+    }
+
+    private static func deviceRow(_ row: CleanupEligibility.Row, device: SimDevice) -> CleanupSelectionRow {
+        let unavailable = device.runtimeAvailability.isConfirmedMissing
+        let action = device.deviceSet.kind == .xctest
+            ? (device.state.isShutdown ? "Delete Test Simulator" : nil)
+            : deviceAction(for: device, verb: row.verb)
+        let stateLabel = unavailable ? "Can't boot" : (device.state.isBooted ? "Booted" : nil)
+        let availabilityLabel: String? = switch device.runtimeAvailability {
+        case .available: nil
+        case let .installedUnavailable(reason): "Runtime installed but unavailable · \(reason)"
+        case .missing: "Runtime removed"
+        case let .unknown(reason): "Runtime status unknown · \(reason)"
         }
+        let captionParts: [String?] = [Naming.runtime(identifier: device.runtime), stateLabel, availabilityLabel,
+                                       device.deviceSet.kind == .xctest ? "…\(device.udid.suffix(6))" : nil]
+        let caption = captionParts.compactMap(\.self).joined(separator: " · ")
+        return CleanupSelectionRow(
+            eligibility: row,
+            title: row.name,
+            subtitle: row.item.disabledReason ?? caption,
+            actionLabel: action,
+            groupTitle: unavailable ? "Runtime removed" :
+                (device.deviceSet.kind == .xctest ? "Xcode test simulators" : Naming.runtime(identifier: device.runtime))
+        )
     }
 
-    private static func runtimeDisabledReason(_ runtime: SimRuntime, protectedPaths: ProtectedPaths) -> String? {
-        if case let .unavailable(reason) = runtime.mutationCapability { return reason }
-        let store = URL(fileURLWithPath: "/Library/Developer/CoreSimulator", isDirectory: true)
-        if protectedPaths.intersectsCustomProtection(store) {
-            return "A protected path intersects the simulator runtime store."
-        }
-        if runtime.state.isBeingDeleted { return "CoreSimulator is already removing this runtime." }
-        if !runtime.sizeIsKnown { return "The runtime footprint could not be measured." }
-        if !runtime.isDeletable { return "This runtime is bundled with Xcode." }
-        return nil
+    private static func runtimeRow(_ row: CleanupEligibility.Row, runtime: SimRuntime) -> CleanupSelectionRow {
+        let state = runtime.state.isBeingDeleted ? "Removing…" : nil
+        let subtitle = [runtime.build, state].compactMap(\.self).joined(separator: " · ")
+        return CleanupSelectionRow(
+            eligibility: row,
+            title: row.name,
+            subtitle: subtitle,
+            actionLabel: "Delete",
+            groupTitle: nil
+        )
     }
 
-    private static func deviceAction(for device: SimDevice) -> String {
-        if device.isUnavailable { return device.state.isBooted ? "Shut Down and Delete" : "Delete" }
-        return device.state.isBooted ? "Shut Down and Erase" : "Erase"
-    }
-
-    private static func displayName(_ child: ChildEntry, location: TrackedLocation) -> String {
-        switch location.id {
-        case LocationCatalog.deviceSupport.id: Naming.deviceSupportFolder(child.name)
-        case LocationCatalog.derivedData.id: Naming.derivedDataFolder(child.name)
-        default: child.name
+    private static func deviceAction(for device: SimDevice, verb: CleanupEligibility.Verb) -> String {
+        switch verb {
+        case .delete: device.state.isBooted ? "Shut Down and Delete" : "Delete"
+        case .erase: device.state.isBooted ? "Shut Down and Erase" : "Erase"
         }
     }
 
