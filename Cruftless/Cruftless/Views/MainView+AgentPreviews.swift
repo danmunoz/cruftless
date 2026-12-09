@@ -14,8 +14,8 @@
         MainView(model: AgentRequestPreviewFixtures.waitingOnScan(), isPreviewFixture: true)
     }
 
-    #Preview("Request: reviewing in Select Items") {
-        MainView(model: AgentRequestPreviewFixtures.reviewingSelection(), isPreviewFixture: true)
+    #Preview("Request: reviewing items") {
+        MainView(model: AgentRequestPreviewFixtures.reviewingItems(), isPreviewFixture: true)
     }
 
     #Preview("Request: reviewing whole location") {

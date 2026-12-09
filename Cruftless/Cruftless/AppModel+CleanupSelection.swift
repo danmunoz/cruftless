@@ -194,11 +194,6 @@ extension AppModel {
             session.notice = "Another cleanup is already running. Wait for it to finish before starting this one."
             return
         }
-        if let requestID = session.agentRequestID, let notice = agentConfirmRefusal(for: requestID) {
-            dismissAgentScreens(for: requestID)
-            agentRequests.blockedReason = notice
-            return
-        }
         guard case .review = session.stage,
               let plan = session.reviewPlan,
               session.isReady, !session.isRefreshing,
@@ -216,18 +211,9 @@ extension AppModel {
         isDeleting = true
         settings.isDeletionExecuting = true
         session.stage = .executing
-        let requestID = session.agentRequestID
-        let confirmedIDs = session.selection.selectedIDs
-        if let requestID { agentRequests.send(.executionStarted, to: requestID) }
         session.executionTask = Task { [weak self, weak session] in
             guard let self, let session else { return }
-            await executeDeletion(
-                plan: plan,
-                cleanupSessionID: session.location.id,
-                alreadyAdmitted: true,
-                agentRequestID: requestID,
-                confirmedItemIDs: confirmedIDs
-            )
+            await executeDeletion(plan: plan, cleanupSessionID: session.location.id, alreadyAdmitted: true)
             session.executionTask = nil
         }
     }
@@ -240,7 +226,6 @@ extension AppModel {
         session.freeSpaceDelta = nil
         session.selection.clear()
         session.notice = nil
-        session.agentRequestID = nil
         if isSelecting(in: session.location) { selectingLocationID = nil }
         if navigationPath.contains(.detail(session.location)) {
             returnToSelection(session)

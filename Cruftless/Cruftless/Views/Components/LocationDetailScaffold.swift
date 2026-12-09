@@ -78,8 +78,7 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
                 title: location.title,
                 subtitle: summary?.text,
                 backTitle: backTitle,
-                onBack: model.pop,
-                backOnEscape: selectionSession?.agentRequestID != nil
+                onBack: model.pop
             ) {
                 infoButton
             }
@@ -113,9 +112,7 @@ struct LocationDetailScaffold<Content: View, FooterTrailing: View>: View {
 
             PopoverFooter {
                 HStack(spacing: 10) {
-                    if let requestID = selectionSession?.agentRequestID, !model.isDeleting {
-                        AgentDeclineButton { model.declineAgentRequest(requestID) }
-                    } else if offersSelection {
+                    if offersSelection {
                         SelectItemsButton(location: location, model: model)
                     }
                     Spacer(minLength: 0)

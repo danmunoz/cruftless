@@ -286,12 +286,11 @@ public final class AppModel {
         plan: DeletionPlan,
         cleanupSessionID: String? = nil,
         alreadyAdmitted: Bool = false,
-        agentRequestID: UUID? = nil,
-        confirmedItemIDs: Set<String> = []
+        agentRequestID: UUID? = nil
     ) async {
         guard alreadyAdmitted || startAgentExecution(agentRequestID) else { return }
         let agentRun = agentRequestID.map {
-            AgentExecutionRun(requestID: $0, cleanupSessionID: cleanupSessionID, confirmedItemIDs: confirmedItemIDs, plan: plan)
+            AgentExecutionRun(requestID: $0, confirmedItemIDs: agentConfirmedItemIDs(for: $0), plan: plan)
         }
         guard plan.policyGeneration == settings.platformGeneration else {
             abandonForPolicyChange(cleanupSessionID: cleanupSessionID, alreadyAdmitted: alreadyAdmitted, agentRun: agentRun)

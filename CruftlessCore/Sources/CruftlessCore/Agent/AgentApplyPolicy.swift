@@ -16,10 +16,8 @@ public struct AgentApplySession: Sendable, Equatable {
 
 /// What opening a staged request does.
 public enum AgentApplyDecision: Sendable, Equatable {
-    /// Open Select Items with exactly these rows selected.
-    case openSelection(location: TrackedLocation, rows: [CleanupEligibility.Row])
-    /// Plan this target and open its Review.
-    case openWholeLocation(CleanupPlanTarget)
+    /// Plan this target, exactly the requested rows or the whole location, and open its Review.
+    case openReview(CleanupPlanTarget)
     /// A scan covering the location is pending, so the request applies once it lands; the notice says so.
     case deferUntilRefreshed(notice: String)
     /// The request is already open on its screens or running.
@@ -82,11 +80,11 @@ public enum AgentApplyPolicy {
         guard let itemIDs = request.itemIDs else {
             guard entry.canClearWholeLocation else { throw .nothingToPlan(title: location.title) }
             let children = DeletionPlanner.wholeLocationUsesListing(entry) ? listing?.children ?? [] : []
-            return .openWholeLocation(.wholeLocation(entry, children: children))
+            return .openReview(.wholeLocation(entry, children: children))
         }
         guard let session, session.isReady else { throw .noListing(title: location.title) }
         let rows = try CleanupEligibility.exactMatch(requested: Set(itemIDs), rows: session.rows, in: location)
-        return .openSelection(location: location, rows: rows)
+        return .openReview(.rows(rows, location: location))
     }
 
     private static func closedNotice(for state: AgentRequestStateMachine.State?) -> String {

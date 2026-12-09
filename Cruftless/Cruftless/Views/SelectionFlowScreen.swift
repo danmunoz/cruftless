@@ -76,8 +76,7 @@ private struct SelectionSessionScreen: View {
                     isStopRequested: model.isDeletionStopRequested,
                     onConfirm: { model.confirmCleanup(in: session) },
                     onCancel: { model.cancelCleanupReview(in: session) },
-                    onStop: model.stopDeletionAfterCurrentItem,
-                    onDecline: session.agentRequestID.map { id in { model.declineAgentRequest(id) } }
+                    onStop: model.stopDeletionAfterCurrentItem
                 )
             } else {
                 PopoverPlaceholder(symbol: "checklist", title: "Nothing to review")

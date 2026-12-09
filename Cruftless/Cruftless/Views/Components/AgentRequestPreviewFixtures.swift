@@ -82,13 +82,12 @@
             return model
         }
 
-        /// Select Items open on Derived Data with exactly the requested rows checked.
-        static func reviewingSelection() -> AppModel {
-            let model = CleanupSelectionPreviewFixtures.model(selectedIDs: Set(items.map(\.id)))
-            model.inventory = AppModel.previewPopulated().inventory
-            let summary = seed(model, events: [.open])
-            model.cleanupSessions[location.id]?.agentRequestID = summary.id
-            model.navigationPath = [.detail(location)]
+        /// An item request open on its Review, which lists only the requested items.
+        static func reviewingItems() -> AppModel {
+            let model = populatedModel()
+            let requested = Array(items.prefix(2))
+            let summary = seed(model, summary(itemIDs: requested.map(\.id)), events: [.open])
+            model.navigationPath = [.review(plan(for: requested, confirmLabel: "Delete Permanently"), agentRequestID: summary.id)]
             return model
         }
 
@@ -124,22 +123,25 @@
             return model
         }
 
-        static let wholeLocationPlan = DeletionPlan.batch(
-            items.map { child in
-                .simulatorDelete(
-                    udid: child.id,
-                    name: child.name,
-                    isBooted: false,
-                    consequence: location.consequence,
-                    reclaimableBytes: child.reclaimableBytes
-                )
-            },
-            confirmLabel: "Clear Derived Data"
-        )
+        static let wholeLocationPlan = plan(for: items, confirmLabel: "Clear Derived Data")
+
+        static func plan(for children: [ChildEntry], confirmLabel: String) -> DeletionPlan {
+            DeletionPlan.batch(
+                children.map { child in
+                    .simulatorDelete(
+                        udid: child.id,
+                        name: child.name,
+                        isBooted: false,
+                        consequence: location.consequence,
+                        reclaimableBytes: child.reclaimableBytes
+                    )
+                },
+                confirmLabel: confirmLabel
+            )
+        }
 
         static let finishedOutcome = AgentRequestOutcome(
-            items: items.map { .init(id: $0.id, status: .succeeded, freedBytes: $0.reclaimableBytes) },
-            userAdded: .init(count: 1, freedBytes: 640_000_000)
+            items: items.map { .init(id: $0.id, status: .succeeded, freedBytes: $0.reclaimableBytes) }
         )
 
         static let finishedResult = DeletionResult(items: items.map { child in

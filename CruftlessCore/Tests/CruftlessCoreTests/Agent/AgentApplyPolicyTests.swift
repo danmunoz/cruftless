@@ -63,10 +63,8 @@ struct AgentApplyPolicyTests {
     func busy() {
         var snapshot = Fixture.ready(Self.derivedData, listing: Self.listing)
         snapshot.openAgentRequestWait = .reviewingNow
-        #expect(decide(status([Self.kept.id]), snapshot, session: session()) == .openSelection(
-            location: Self.derivedData,
-            rows: [Self.rows[0]]
-        ))
+        #expect(decide(status([Self.kept.id]), snapshot, session: session())
+            == .openReview(.rows([Self.rows[0]], location: Self.derivedData)))
         snapshot.isDeleting = true
         #expect(decide(status([Self.kept.id]), snapshot, session: session())
             == .closed(notice: DeletionPlanningError.deletionInProgress.localizedDescription))
@@ -114,7 +112,7 @@ struct AgentApplyPolicyTests {
     @Test("Items open Select Items with exactly the matched rows, in listing order")
     func exactMatchOpens() {
         let decision = decide(status([Self.orphan.id, Self.kept.id]), session: session())
-        #expect(decision == .openSelection(location: Self.derivedData, rows: [Self.rows[0], Self.rows[1]]))
+        #expect(decision == .openReview(.rows([Self.rows[0], Self.rows[1]], location: Self.derivedData)))
     }
 
     @Test("Any requested id that no longer resolves exactly refuses the whole request")
@@ -135,7 +133,7 @@ struct AgentApplyPolicyTests {
     func wholeLocation() {
         let snapshot = Fixture.ready(Self.derivedData, listing: Self.listing)
         let entry = Fixture.entry(Self.derivedData)
-        #expect(decide(status(nil), snapshot) == .openWholeLocation(.wholeLocation(entry, children: [])))
+        #expect(decide(status(nil), snapshot) == .openReview(.wholeLocation(entry, children: [])))
     }
 
     // MARK: - Delete click

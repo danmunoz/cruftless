@@ -6,7 +6,7 @@ public enum AppRoute: Hashable {
     case detail(TrackedLocation)
     case gradleCacheRisk(location: TrackedLocation, child: ChildEntry)
     case androidTools(ChildEntry)
-    /// A whole-location Review; `agentRequestID` names the command-line request it was opened for.
+    /// A Review of a planned target; `agentRequestID` names the command-line request it was opened for.
     case review(DeletionPlan, agentRequestID: UUID? = nil)
     case result(DeletionResult)
     case selectionRisk(location: TrackedLocation, child: ChildEntry)
@@ -59,7 +59,6 @@ public extension AppModel {
         selectingLocationID = nil
         defer { reconcileAgentReview() }
         guard let session = cleanupSessions[id] else { return }
-        releaseAgentRequest(from: session)
         guard session.stage == .selection else { return }
         session.selection.clear()
         session.notice = nil
