@@ -32,7 +32,9 @@ public final class AgentBridgeHandler: AgentRequestHandling {
         }
     }
 
-    static let unknownRequestMessage = "Cruftless has no request with that id. Results are kept for an hour, or until the next request."
+    static let unknownRequestMessage =
+        "Cruftless has no request with that id. It keeps a result for an hour, until two newer requests replace it, "
+            + "and forgets every request when it quits."
     static let quittingMessage = "Cruftless quit before the request was resolved. Open requests do not survive a restart."
     static let unsupportedMessage = "The running Cruftless is older than this command and does not support that request. Restart Cruftless."
 
