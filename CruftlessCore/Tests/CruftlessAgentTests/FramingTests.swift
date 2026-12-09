@@ -24,7 +24,7 @@ struct FramingTests {
             responseTimeoutCap: cap
         )
         let code = await CruftlessCLI.run(arguments: arguments, environment: environment)
-        return CLIResult(code: code, out: capture.stdout, err: capture.stderr)
+        return CLIResult(code: code, out: capture.stdout, err: capture.stderr, writes: capture.writes)
     }
 
     private func line(_ id: String, final: Bool, _ response: AgentResponse) throws -> Data {

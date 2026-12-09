@@ -10,4 +10,5 @@ public enum AgentExitCode: Int32, Sendable, Hashable, CaseIterable {
     case notAsRequested = 7
     case pending = 8
     case busy = 9
+    case executing = 10
 }

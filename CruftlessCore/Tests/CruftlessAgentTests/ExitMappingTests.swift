@@ -26,7 +26,7 @@ struct ExitMappingTests {
     func requestStates() {
         let succeeded = [AgentItemOutcome(itemID: "a", status: .succeeded)]
         let table: [ExitCase] = [
-            ExitCase(.staged, [], .pending), ExitCase(.reviewing, [], .pending), ExitCase(.executing, [], .pending),
+            ExitCase(.staged, [], .pending), ExitCase(.reviewing, [], .pending), ExitCase(.executing, [], .executing),
             ExitCase(.finished, succeeded, .success), ExitCase(.finished, [], .internalError),
             ExitCase(.declined, [], .declined), ExitCase(.expired, [], .expiredOrCancelled),
             ExitCase(.cancelled, [], .expiredOrCancelled), ExitCase(.refused, [], .refused), ExitCase(.unknown, [], .internalError)

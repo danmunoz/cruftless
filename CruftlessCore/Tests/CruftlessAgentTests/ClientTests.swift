@@ -7,6 +7,7 @@ struct CLIResult {
     let code: Int32
     let out: String
     let err: String
+    let writes: [String]
 }
 
 @Suite("Client Tests")
@@ -29,7 +30,7 @@ struct ClientTests {
             launchTimeout: .seconds(1)
         )
         let code = await CruftlessCLI.run(arguments: arguments, environment: environment)
-        return CLIResult(code: code, out: capture.stdout, err: capture.stderr)
+        return CLIResult(code: code, out: capture.stdout, err: capture.stderr, writes: capture.writes)
     }
 
     private func serve(
@@ -109,10 +110,59 @@ struct ClientTests {
         #expect(server.requests.first?.request == .stage(AgentStageRequest(location: "l", target: .items(["a#1"]), waitSeconds: 5)))
     }
 
+    @Test("Interim states go to stderr as they arrive, before stdout's one document")
+    func interimStatesGoToStderr() async throws {
+        let server = try serve { _ in
+            [
+                .request(AgentRequestSnapshot(requestID: "r1", state: .staged, resolvedItemIDs: ["a#1"])),
+                .request(AgentRequestSnapshot(requestID: "r1", state: .executing, resolvedItemIDs: ["a#1"])),
+                .request(AgentRequestSnapshot(requestID: "r1", state: .executing, resolvedItemIDs: ["a#1"]))
+            ]
+        }
+        defer { server.stop() }
+
+        let human = await run(["request", "l", "--all", "--wait", "5"], server: server)
+        #expect(human.code == 10)
+        #expect(human.writes.prefix(2) == ["err:request r1: staged\n", "err:request r1: executing\n"])
+        #expect(human.writes.dropFirst(2).allSatisfy { $0.hasPrefix("out:") })
+        #expect(human.out.contains("Approved. Cruftless is deleting now."))
+        #expect(human.out.contains("cruftless request-status 'r1' --wait 60"))
+
+        let json = await run(["--json", "request", "l", "--all", "--wait", "5"], server: server)
+        #expect(json.code == 10)
+        let lines = json.err.split(separator: "\n").map(String.init)
+        #expect(lines.count == 2)
+        for (line, state) in zip(lines, ["staged", "executing"]) {
+            let object = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+            #expect(object["kind"] as? String == "progress")
+            #expect(object["protocol"] as? String == AgentProtocolVersion.current.description)
+            let request = try #require(object["request"] as? [String: Any])
+            #expect(request["requestID"] as? String == "r1")
+            #expect(request["state"] as? String == state)
+            #expect(request["resolvedItemIDs"] == nil)
+        }
+        let decoded = try JSONDecoder().decode(AgentResponse.self, from: Data(json.out.utf8))
+        #expect(decoded == .request(AgentRequestSnapshot(requestID: "r1", state: .executing, resolvedItemIDs: ["a#1"])))
+    }
+
+    @Test("A reader that closed its pipe does not stop a write")
+    func closedReaderDoesNotStopAWrite() throws {
+        let pipe = Pipe()
+        let writer = pipe.fileHandleForWriting
+        #expect(fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1) == 0)
+        try pipe.fileHandleForReading.close()
+
+        let write = CLIEnvironment.bestEffortWriter(to: writer)
+        write("request r1: executing\n")
+        write("request r1: finished\n")
+    }
+
     @Test("Request outcomes map to exit codes")
     func requestOutcomesMapToExitCodes() async throws {
         let cases: [(AgentRequestSnapshot, Int32)] = [
             (AgentRequestSnapshot(requestID: "r", state: .staged), 8),
+            (AgentRequestSnapshot(requestID: "r", state: .reviewing), 8),
+            (AgentRequestSnapshot(requestID: "r", state: .executing), 10),
             (AgentRequestSnapshot(requestID: "r", state: .declined), 4),
             (AgentRequestSnapshot(requestID: "r", state: .expired), 5),
             (

@@ -28,8 +28,10 @@ public enum AgentExitMapping {
 
     public static func exitCode(for snapshot: AgentRequestSnapshot, command: AgentCommand) -> AgentExitCode {
         switch snapshot.state {
-        case .staged, .reviewing, .executing:
+        case .staged, .reviewing:
             return .pending
+        case .executing:
+            return .executing
         case .finished:
             if snapshot.outcomes.isEmpty { return .internalError }
             return snapshot.outcomes.allSatisfy { $0.status == .succeeded } ? .success : .notAsRequested

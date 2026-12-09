@@ -35,13 +35,15 @@ public enum AgentArgumentParser {
       skill                                   Print the agent skill
 
     selectors: orphaned, unavailable
-    options: --json prints one JSON document; --help prints this text
+    options: --json prints one JSON document on stdout; --help prints this text
+    request and request-status print each state change (staged, reviewing,
+    executing) to stderr as it happens, one JSON object per line with --json.
 
     exit codes:
       0 ok            4 declined      7 ran, some items not done
       1 internal      5 expired, cancelled or unknown request id
-      2 usage         6 app unavailable   8 still waiting   9 busy
-      3 refused at planning
+      2 usage         6 app unavailable   8 waiting for the user, or scan queued
+      3 refused at planning   9 busy  10 approved, still deleting
     """
 
     private static let optionNames: Set<String> = [

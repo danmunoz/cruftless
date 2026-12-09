@@ -8,6 +8,8 @@ import Foundation
     let socketVariant = AgentSocketVariant.release
 #endif
 
+signal(SIGPIPE, SIG_IGN)
+
 let environment = CLIEnvironment.live(
     variant: socketVariant,
     skill: BundleSkillSource(),

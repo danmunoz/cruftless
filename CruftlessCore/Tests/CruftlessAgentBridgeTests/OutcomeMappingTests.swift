@@ -70,7 +70,7 @@ struct OutcomeMappingTests {
         let cases: [(AgentRequestStateMachine.State, expected: StateExpectation)] = [
             (.staged, StateExpectation(.staged, .pending)),
             (.reviewing, StateExpectation(.reviewing, .pending)),
-            (.executing, StateExpectation(.executing, .pending)),
+            (.executing, StateExpectation(.executing, .executing)),
             (.declined, StateExpectation(.declined, .declined)),
             (.expired, StateExpectation(.expired, .expiredOrCancelled)),
             (.cancelled, StateExpectation(.cancelled, .expiredOrCancelled)),

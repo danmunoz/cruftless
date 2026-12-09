@@ -200,7 +200,7 @@ struct ProtocolCodingTests {
     @Test("Exit codes match the design")
     func exitCodesMatchTheDesign() {
         let raw = AgentExitCode.allCases.map(\.rawValue)
-        #expect(raw == Array(0 ... 9))
+        #expect(raw == Array(0 ... 10))
         #expect(AgentExitCode.appUnavailable.rawValue == 6)
         #expect(AgentExitCode.pending.rawValue == 8)
         #expect(AgentExitCode.busy.rawValue == 9)

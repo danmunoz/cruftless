@@ -53,10 +53,15 @@ public struct CLIEnvironment: Sendable {
             launcher: WorkspaceAppLauncher(),
             welcome: PreferencesWelcomeReader(domain: welcomeDomain),
             skill: skill,
-            writeOut: { FileHandle.standardOutput.write(Data($0.utf8)) },
-            writeErr: { FileHandle.standardError.write(Data($0.utf8)) },
+            writeOut: bestEffortWriter(to: .standardOutput),
+            writeErr: bestEffortWriter(to: .standardError),
             clientVersion: clientVersion
         )
+    }
+
+    /// Writes to a handle and ignores a closed reader, so a watcher that stops reading cannot abort the command.
+    public static func bestEffortWriter(to handle: FileHandle) -> @Sendable (String) -> Void {
+        { text in try? handle.write(contentsOf: Data(text.utf8)) }
     }
 }
 
@@ -108,13 +113,16 @@ public enum CruftlessCLI {
             let connection = try await connector.connect(launchIfNeeded: command.launchesApp)
             let client = AgentClient(clientVersion: environment.clientVersion)
             let timeout = min(TimeInterval(command.responseTimeout), environment.responseTimeoutCap ?? .infinity)
+            let writeErr = environment.writeErr
             let response = try await runBlocking {
                 defer { connection.close() }
                 let welcome = try client.handshake(connection)
                 guard welcome.protocolVersion.minor >= request.minimumMinorVersion else {
                     throw AgentError.protocolFailure(olderAppMessage)
                 }
-                return try client.perform(request, over: connection, timeout: timeout)
+                return try client.perform(request, over: connection, timeout: timeout) { update in
+                    if let line = AgentRenderer.stateLine(update, json: json) { writeErr(line) }
+                }
             }
             emit(AgentRenderer.render(response, json: json), environment)
             return AgentExitMapping.exitCode(for: response, command: command).rawValue

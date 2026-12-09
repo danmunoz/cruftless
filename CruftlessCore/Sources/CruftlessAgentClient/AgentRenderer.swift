@@ -41,6 +41,21 @@ public enum AgentRenderer {
         return text + "\n"
     }
 
+    /// One stderr line for an interim request state, or nil for any other response.
+    public static func stateLine(_ response: AgentResponse, json: Bool) -> String? {
+        guard case let .request(snapshot) = response else { return nil }
+        guard json else { return "request \(visible(snapshot.requestID)): \(snapshot.state.rawValue)\n" }
+        let object: [String: Any] = [
+            "kind": "progress",
+            "protocol": AgentProtocolVersion.current.description,
+            "request": ["requestID": snapshot.requestID, "state": snapshot.state.rawValue]
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]),
+              let text = String(data: data, encoding: .utf8)
+        else { return nil }
+        return text + "\n"
+    }
+
     /// Replaces control characters, newlines and escapes included, so text from the app cannot move the cursor.
     public static func visible(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.map {
@@ -108,7 +123,8 @@ public enum AgentRenderer {
         case .staged, .reviewing:
             lines.append("Waiting for the user to approve it in the Cruftless menu bar.")
         case .executing:
-            lines.append("Deleting now.")
+            let poll = "cruftless request-status '\(visible(snapshot.requestID))' --wait 60"
+            lines.append("Approved. Cruftless is deleting now. Run `\(poll)` for the result.")
         default:
             break
         }

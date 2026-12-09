@@ -142,6 +142,12 @@ final class FakeAgentServer: @unchecked Sendable {
 final class OutputCapture: Sendable {
     private let out = Mutex("")
     private let err = Mutex("")
+    private let order = Mutex<[String]>([])
+
+    /// Each write in arrival order, prefixed `out:` or `err:`.
+    var writes: [String] {
+        order.withLock { $0 }
+    }
 
     var stdout: String {
         out.withLock { $0 }
@@ -152,11 +158,17 @@ final class OutputCapture: Sendable {
     }
 
     var writeOut: @Sendable (String) -> Void {
-        { [self] text in out.withLock { $0 += text } }
+        { [self] text in
+            out.withLock { $0 += text }
+            order.withLock { $0.append("out:" + text) }
+        }
     }
 
     var writeErr: @Sendable (String) -> Void {
-        { [self] text in err.withLock { $0 += text } }
+        { [self] text in
+            err.withLock { $0 += text }
+            order.withLock { $0.append("err:" + text) }
+        }
     }
 }
 
