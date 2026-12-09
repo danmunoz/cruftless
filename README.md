@@ -137,10 +137,11 @@ needs your click on Delete in the Review step inside the app.** There is no
 
 ```bash
 cruftless status                            # is Cruftless reachable (never launches it)
-cruftless scan --json                       # one row per tracked location
+cruftless scan --refresh --json             # one row per tracked location, from a current scan
 cruftless list '<location>' --json          # items in one location, largest first
 cruftless request '<location>' --items '<id>' '<id>'
 cruftless request '<location>' --select orphaned
+cruftless request '<location>' --all        # where the row's allowsAll is true
 cruftless request-status '<request-id>' --wait 60
 cruftless cancel '<request-id>'             # withdraw a request that is not yet executing
 cruftless skill                             # the agent instructions, for this version
@@ -148,6 +149,9 @@ cruftless skill                             # the agent instructions, for this v
 
 `status` never launches the app. `scan`, `list` and `request` start Cruftless
 in the background if it is not running, once the first-run welcome is done.
+Plain `scan` answers at once from the last inventory, which right after launch
+is the previous session's. `scan --refresh` waits for a current scan, and a
+`request` is taken only for a location measured this session.
 `cruftless --help` lists the exit codes. A `request` that returns while the
 user's approved cleanup is still running exits 10 rather than 8, and
 `request` and `request-status` print each state change to stderr as it

@@ -39,8 +39,9 @@ in Debug builds). The trust model:
   signed-in user can connect, as it could equally run the CLI. A code-signature
   check of the peer would add no boundary and is not done.
 - The socket path comes from the account database, never `$HOME` or `$TMPDIR`.
-  A stale socket is replaced only if it is a socket of this uid and refuses
-  connections; a live one is left alone.
+  The server holds an exclusive lock beside the socket for as long as it runs.
+  A stale socket is replaced only under that lock, and only if it is a socket
+  of this uid that accepts no connection; a live one is left alone.
 - A request names a tracked location and item ids the app listed itself. The
   app plans and executes. The CLI links no deletion code and never plans.
 - Nothing is deleted without the user's click in the Review step, and the app

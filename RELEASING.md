@@ -69,10 +69,13 @@ Homebrew style and strict online audit checks against that PR's cask.
 5. Verify the app and exact DMG with `codesign`, `xcrun stapler validate`,
    and `spctl`. The scripts also check the embedded CLI at
    `Contents/Helpers/cruftless`: it exists and is executable, is universal
-   (`arm64` and `x86_64`), has identifier `com.danmunoz.Cruftless.cli`, a
-   Developer ID authority, the hardened runtime and a secure timestamp, and
-   passes `spctl -a -vv -t open --context context:primary-signature` after
-   notarization. Never assess it with `-t exec`: that rejects any bare
+   (`arm64` and `x86_64`), has identifier `com.danmunoz.Cruftless.cli`, the
+   app's team, a Developer ID authority, the hardened runtime and a secure
+   timestamp, and passes
+   `spctl -a -vv -t open --context context:primary-signature` after
+   notarization. They also check that the agent skill is bundled at
+   `Contents/Resources/skills/cruftless-xcode-android-cleanup/SKILL.md`.
+   Never assess the CLI with `-t exec`: that rejects any bare
    Mach-O. A notarized, stapled helper runs from a quarantined symlink without
    a Gatekeeper prompt (measured 2026-12-08); a first run through Homebrew's
    own quarantine or offline with an unstapled build is untested, so check
@@ -135,9 +138,9 @@ The window size and icon centres are set in both files and must match.
 
 ## Homebrew cask CLI binary
 
-The cask links the embedded CLI onto `PATH`. `homebrew-pr.sh` does not touch
-it, so add this stanza by hand in `danmunoz/homebrew-tap` the first release
-that ships the CLI:
+The cask links the embedded CLI onto `PATH`. `homebrew-pr.sh` does not add
+the stanza and stops when the cask lacks it, so add it by hand in
+`danmunoz/homebrew-tap` before the first release that ships the CLI:
 
 ```ruby
   binary "#{appdir}/Cruftless.app/Contents/Helpers/cruftless"
