@@ -57,6 +57,11 @@ extension AppModel {
 
     // MARK: - The first scan of the session
 
+    /// True from launch until the launch timer's scan starts, and false once Low Power Mode holds that scan back.
+    var isLaunchScanDue: Bool {
+        launchScanTask != nil && !hasStartedInitialScan && !isAutomaticScanPaused && !isWelcomePending && !isUninstalling
+    }
+
     func startInitialScanIfNeeded(source: InitialScanSource) {
         guard !hasStartedInitialScan, !isWelcomePending, !isUninstalling else { return }
 

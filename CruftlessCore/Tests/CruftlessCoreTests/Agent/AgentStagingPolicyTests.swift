@@ -134,11 +134,16 @@ struct AgentStagingPolicyTests {
             == .unavailable(title: Self.derivedData.title, reason: "A subfolder could not be read."))
     }
 
-    @Test("A scan covering the location is refused until it lands")
+    @Test("A scan covering the location is refused until it lands, and so is its listing while still missing")
     func scanPending() {
         var snapshot = ready()
         snapshot.pendingScans = [Self.derivedData.id]
         #expect(refusal(items([Self.kept.id]), snapshot) == .scanPending(title: Self.derivedData.title))
+
+        snapshot.listings = [:]
+        #expect(throws: DeletionPlanningError.scanPending(title: Self.derivedData.title)) {
+            try AgentStagingPolicy.currentListing(for: Self.derivedData, in: snapshot)
+        }
     }
 
     @Test("A missing or failed listing is refused")

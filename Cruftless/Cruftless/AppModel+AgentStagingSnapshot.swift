@@ -41,8 +41,10 @@ extension AppModel: @MainActor AgentStagingSnapshot {
         scanFailures[locationId]
     }
 
+    /// True for a running or queued scan of the location, and for the launch timer's first scan before it starts.
     public func isScanPending(forLocation locationId: String) -> Bool {
-        scanScheduler.covers(locationId, catalog: activeCatalog.ids)
+        let catalog = activeCatalog.ids
+        return scanScheduler.covers(locationId, catalog: catalog) || (isLaunchScanDue && catalog.contains(locationId))
     }
 
     public func listing(forLocation locationId: String) -> DrillDownContent? {

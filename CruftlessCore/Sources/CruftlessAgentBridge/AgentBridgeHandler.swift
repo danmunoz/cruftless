@@ -237,7 +237,7 @@ public final class AgentBridgeHandler: AgentRequestHandling {
     }
 
     private func requestStatus(id: String, wait: Int?, emit: AgentResponseEmitter) async -> AgentResponse {
-        guard let uuid = UUID(uuidString: id), let status = await onHost({ $0.agentRequestStatus(uuid) }) else {
+        guard let uuid = UUID(uuidString: id), let status = await onHost({ $0.agentRequestResult(uuid) }) else {
             return .error(.unknownRequest(Self.unknownRequestMessage))
         }
         let snapshot = AgentRequestMapping.snapshot(status)

@@ -63,12 +63,17 @@ public enum AgentStagingPolicy {
     }
 
     /// The scan's listing for a location that has one, or nil for a location without a drill-down.
+    ///
+    /// A listing still missing while a scan covers the location is `scanPending`, which a requester retries.
     public static func currentListing(
         for location: TrackedLocation,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> DrillDownContent? {
         guard location.hasDrillDown else { return nil }
-        guard let listing = snapshot.listing(forLocation: location.id) else { throw .noListing(title: location.title) }
+        guard let listing = snapshot.listing(forLocation: location.id) else {
+            if snapshot.isScanPending(forLocation: location.id) { throw .scanPending(title: location.title) }
+            throw .noListing(title: location.title)
+        }
         if let reason = listing.failureReason { throw .unavailable(title: location.title, reason: reason) }
         return listing
     }

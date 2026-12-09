@@ -194,6 +194,32 @@ struct HandlerReadTests {
         host.snapshot.listings = [:]
         let response = await handle(.list(location: BridgeSnapshot.derivedData.id, selector: nil, limit: nil))
         #expect(response.errorValue?.refusal?.code == "noListing")
+        #expect(AgentExitMapping.exitCode(for: response, command: .status) == .refused)
+    }
+
+    @Test("list with no listing yet while a scan covers the location is retry-later, exit 9")
+    func listWhileScanPending() async {
+        host.snapshot.listings = [:]
+        host.snapshot.pendingScans = [BridgeSnapshot.derivedData.id]
+        let response = await handle(.list(location: BridgeSnapshot.derivedData.id, selector: nil, limit: nil))
+        #expect(response.errorValue?.refusal?.code == "scanPending")
+        #expect(AgentExitMapping.exitCode(for: response, command: .status) == .busy)
+    }
+
+    @Test("request-status of a request a later one replaced answers its retained final state", arguments: [nil, 5])
+    func statusOfReplaced(wait: Int?) async throws {
+        _ = await handle(BridgeHarness.stage(.all))
+        let id = try #require(host.currentID)
+        host.send(.open, to: id)
+        host.send(.decline, to: id)
+        _ = host.stageAgentRequest(AgentStagingRequest(locationId: "derivedData", scope: .all), requester: .unknown)
+        #expect(host.agentRequestStatus(id) == nil)
+
+        let command = AgentCommand.requestStatus(id: id.uuidString, wait: wait)
+        let response = await handle(.requestStatus(id: id.uuidString, wait: wait))
+
+        #expect(response.snapshotValue?.requestID == id.uuidString)
+        #expect(AgentExitMapping.exitCode(for: response, command: command) == .declined)
     }
 
     @Test("An unknown command answers a protocol error")
