@@ -51,7 +51,10 @@ public enum AgentStagingPolicy {
         guard let entry = snapshot.inventory?.entries.first(where: { $0.id == location.id }) else {
             throw .notScanned(title: title)
         }
-        guard snapshot.isMeasuredThisSession(location.id) else { throw .measuredLastSession(title: title) }
+        guard snapshot.isMeasuredThisSession(location.id) else {
+            if snapshot.isScanPending(forLocation: location.id) { throw .scanPending(title: title) }
+            throw .measuredLastSession(title: title)
+        }
         if let need = entry.accessNeed { throw .needsAccess(title: title, need: need) }
         if case let .unavailable(_, reason) = entry { throw .unavailable(title: title, reason: reason) }
         if let reason = snapshot.scanFailure(forLocation: location.id) { throw .unavailable(title: title, reason: reason) }

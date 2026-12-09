@@ -22,7 +22,6 @@ struct AgentStagingGateOrderTests {
         snapshot.hasOpenCleanupFlow = true
         snapshot.activeLocations = []
         snapshot.scanFailures[devices.id] = "Unreadable."
-        snapshot.pendingScans = [devices.id]
         var request = AgentStagingRequest(locationId: "nowhere", scope: .all)
 
         typealias Step = (fix: (inout Fixture, inout AgentStagingRequest) -> Void, next: DeletionPlanningError?)
@@ -48,7 +47,7 @@ struct AgentStagingGateOrderTests {
             }, .unavailable(title: title, reason: "simctl is missing.")),
             ({ snapshot, _ in snapshot.inventory = Inventory(entries: [Fixture.entry(devices)], capacity: Fixture.capacity) },
              .unavailable(title: title, reason: "Unreadable.")),
-            ({ snapshot, _ in snapshot.scanFailures = [:] }, .scanPending(title: title)),
+            ({ snapshot, _ in (snapshot.scanFailures, snapshot.pendingScans) = ([:], [devices.id]) }, .scanPending(title: title)),
             ({ snapshot, _ in snapshot.pendingScans = [] }, .noListing(title: title)),
             ({ snapshot, _ in snapshot.listings[devices.id] = .unavailable("Listing failed.") },
              .unavailable(title: title, reason: "Listing failed.")),

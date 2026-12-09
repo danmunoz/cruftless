@@ -31,7 +31,7 @@ Withdraw with `cruftless cancel '<request-id>'`.
 | 6 | App unavailable (not running, setup unfinished, sandbox, version) | Relay the message. Ask the user to open Cruftless |
 | 7 | Ran, but some items did not succeed | Report each item |
 | 8 | Still waiting for the user, or scan queued | Run `cruftless request-status '<request-id>' --wait 60` once. If it is still 8, stop and tell the user the request is waiting in Cruftless |
-| 9 | Busy with another request or cleanup | Retry once, then stop and tell the user |
+| 9 | Busy with another request or cleanup, or a scan is still measuring the location | If the message names a scan, run `cruftless scan --refresh`, which waits for it. Retry once, then stop and tell the user |
 
 ## Sandbox setup
 

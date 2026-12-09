@@ -102,6 +102,14 @@ struct AgentStagingPolicyTests {
         #expect(refusal(items([Self.kept.id]), snapshot) == .measuredLastSession(title: Self.derivedData.title))
     }
 
+    @Test("A restored row a running scan is measuring is retry-later, not refused")
+    func restoredRowWhileScanning() {
+        var snapshot = ready()
+        snapshot.measured = []
+        snapshot.pendingScans = [Self.derivedData.id]
+        #expect(refusal(items([Self.kept.id]), snapshot) == .scanPending(title: Self.derivedData.title))
+    }
+
     @Test("A row that needs access is refused with its need")
     func accessNeed() {
         let entry = Fixture.entry(Self.derivedData, accessNeed: Fixture.accessNeed)
