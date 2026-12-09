@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0]
+
+### Changes
+
+- agent CLI and skill that request cleanups through Review (#31) (4d6df97)
+
 ## [Unreleased]
 
 ### Added
