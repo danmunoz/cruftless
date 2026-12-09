@@ -4,8 +4,22 @@ import Foundation
 public enum ScanTrigger: Sendable, Equatable {
     /// Launch, the Refresh button, a settings change, the rescan after a deletion: a scan someone is waiting for.
     case user
+    /// A command-line `scan --refresh`, admitted like a user scan and shown like a background one.
+    case agent
     /// An FSEvents invalidation.
     case background
+
+    /// True for the one trigger the header spinner, row skeletons and `isScanning` follow.
+    public var showsProgress: Bool {
+        self == .user
+    }
+
+    /// The trigger merged work keeps: user over agent over background.
+    public func merged(with other: ScanTrigger) -> ScanTrigger {
+        if self == .user || other == .user { return .user }
+        if self == .agent || other == .agent { return .agent }
+        return .background
+    }
 }
 
 /// One scan: what it covers and who asked for it.
@@ -88,7 +102,7 @@ public struct ScanScheduler: Sendable {
 
         guard active == nil else {
             enqueue(request)
-            if request.trigger == .user { active?.trigger = .user }
+            if let current = active?.trigger { active?.trigger = current.merged(with: request.trigger) }
             return .queued(request)
         }
         active = request
@@ -143,7 +157,7 @@ public struct ScanScheduler: Sendable {
         }
         pending = ScanRequest(
             scope: queued.scope.merged(with: request.scope),
-            trigger: queued.trigger == .user || request.trigger == .user ? .user : .background
+            trigger: queued.trigger.merged(with: request.trigger)
         )
     }
 }

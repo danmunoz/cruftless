@@ -1,6 +1,6 @@
 /// The wire version: a different major is incompatible, a different minor is accepted.
 public struct AgentProtocolVersion: Sendable, Hashable, Codable, CustomStringConvertible {
-    public static let current = AgentProtocolVersion(major: 1, minor: 0)
+    public static let current = AgentProtocolVersion(major: 1, minor: 1)
 
     public let major: Int
     public let minor: Int

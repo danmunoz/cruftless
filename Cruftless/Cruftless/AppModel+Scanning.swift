@@ -183,7 +183,7 @@ extension AppModel {
     private func run(_ scope: InvalidationScope, catalog: ActiveCatalog) async {
         var tally = ScanTally()
 
-        let tracksProgress = activeScan == .user
+        let tracksProgress = activeScan?.showsProgress == true
         scanProgress.reset()
 
         for await event in await stream(for: scope, catalog: catalog) {

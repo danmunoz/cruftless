@@ -12,7 +12,7 @@ public enum AgentScanDecision: Sendable, Equatable {
     /// A full scan is running or queued: wait for it instead of queuing another.
     case awaitRunningScan
     /// Start a scan of everything someone is waiting for.
-    case startUserScan
+    case startAgentScan
 }
 
 /// Whether a command-line scan starts the session's first scan while Low Power Mode is on.
@@ -76,7 +76,7 @@ public enum AgentScanPolicy {
         if conditions.isFullScanInFlight { return .awaitRunningScan }
         if let wait = conditions.openAgentRequestWait { return .refuse(.agentRequestOpen(wait)) }
         if conditions.hasOpenCleanupFlow { return .refuse(.cleanupFlowOpen) }
-        return .startUserScan
+        return .startAgentScan
     }
 }
 

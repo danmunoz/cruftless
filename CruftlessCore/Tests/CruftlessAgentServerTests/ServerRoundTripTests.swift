@@ -57,7 +57,7 @@ struct ServerRoundTripTests {
         let sandbox = try SocketSandbox()
         defer { sandbox.cleanUp() }
         let server = sandbox.server(handler: ScriptedHandler { request, _, _ in
-            .status(AgentStatusInfo(openRequestID: request == .status ? "first" : "second"))
+            .status(AgentStatusInfo(appVersion: request == .status ? "first" : "second"))
         })
         try server.start()
         defer { server.stop() }
@@ -73,7 +73,7 @@ struct ServerRoundTripTests {
             ]
         }
 
-        #expect(responses == [.status(AgentStatusInfo(openRequestID: "first")), .status(AgentStatusInfo(openRequestID: "second"))])
+        #expect(responses == [.status(AgentStatusInfo(appVersion: "first")), .status(AgentStatusInfo(appVersion: "second"))])
     }
 
     @Test("Uid mismatch closes without handling")

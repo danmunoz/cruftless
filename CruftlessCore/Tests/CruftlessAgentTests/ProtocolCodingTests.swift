@@ -64,7 +64,7 @@ struct ProtocolCodingTests {
     @Test("Every response kind round trips")
     func everyResponseKindRoundTrips() throws {
         let responses: [AgentResponse] = [
-            .status(AgentStatusInfo(appVersion: "1", lastScanAt: "now", scanning: true, cleanupInFlight: true, openRequestID: "r")),
+            .status(AgentStatusInfo(appVersion: "1", lastScanAt: "now", scanning: true, cleanupInFlight: true, requestInFlight: true)),
             .scan(AgentScanResult(scannedAt: "now", queued: true, locations: [row])),
             .list(AgentListResult(location: "derivedData", items: [item], total: 9, truncated: true)),
             .request(snapshot),
@@ -188,5 +188,13 @@ struct ProtocolCodingTests {
         #expect(AgentExitCode.appUnavailable.rawValue == 6)
         #expect(AgentExitCode.pending.rawValue == 8)
         #expect(AgentExitCode.busy.rawValue == 9)
+    }
+
+    @Test("A 1.0 status, which named the open request, reads as 1.1 with no id and a request in flight unknown")
+    func statusFromAnOlderApp() throws {
+        let line = Data(#"{"protocolVersion":{"major":1,"minor":0},"scanning":true,"cleanupInFlight":false,"openRequestID":"r"}"#.utf8)
+        let status = try JSONDecoder().decode(AgentStatusInfo.self, from: line)
+        #expect(status == AgentStatusInfo(protocolVersion: AgentProtocolVersion(major: 1, minor: 0), scanning: true))
+        #expect(AgentProtocolVersion.current == AgentProtocolVersion(major: 1, minor: 1))
     }
 }

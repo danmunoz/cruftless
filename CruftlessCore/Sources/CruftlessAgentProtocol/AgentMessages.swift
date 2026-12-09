@@ -44,7 +44,8 @@ public struct AgentStatusInfo: Sendable, Hashable, Codable {
     public let lastScanAt: String?
     public let scanning: Bool
     public let cleanupInFlight: Bool
-    public let openRequestID: String?
+    /// True while any request is staged, under review or running; whose it is never goes on the wire.
+    public let requestInFlight: Bool
 
     public init(
         appVersion: String? = nil,
@@ -52,14 +53,25 @@ public struct AgentStatusInfo: Sendable, Hashable, Codable {
         lastScanAt: String? = nil,
         scanning: Bool = false,
         cleanupInFlight: Bool = false,
-        openRequestID: String? = nil
+        requestInFlight: Bool = false
     ) {
         self.appVersion = appVersion
         self.protocolVersion = protocolVersion
         self.lastScanAt = lastScanAt
         self.scanning = scanning
         self.cleanupInFlight = cleanupInFlight
-        self.openRequestID = openRequestID
+        self.requestInFlight = requestInFlight
+    }
+
+    /// Reads a status from an app on any 1.x protocol, where `requestInFlight` may be missing.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        appVersion = try container.decodeIfPresent(String.self, forKey: .appVersion)
+        protocolVersion = try container.decode(AgentProtocolVersion.self, forKey: .protocolVersion)
+        lastScanAt = try container.decodeIfPresent(String.self, forKey: .lastScanAt)
+        scanning = try container.decodeIfPresent(Bool.self, forKey: .scanning) ?? false
+        cleanupInFlight = try container.decodeIfPresent(Bool.self, forKey: .cleanupInFlight) ?? false
+        requestInFlight = try container.decodeIfPresent(Bool.self, forKey: .requestInFlight) ?? false
     }
 }
 

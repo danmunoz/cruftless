@@ -38,12 +38,12 @@ public final class AppModel {
 
     /// True only while a scan someone asked for is running.
     public var isScanning: Bool {
-        activeScan == .user
+        activeScan?.showsProgress == true
     }
 
-    /// True while a filesystem event is being followed up on in the background.
+    /// True while a scan nobody is watching runs: a filesystem event or a command-line request.
     public var isRevalidating: Bool {
-        activeScan == .background
+        activeScan.map { !$0.showsProgress } ?? false
     }
 
     var scanFailures: [String: String] = [:]

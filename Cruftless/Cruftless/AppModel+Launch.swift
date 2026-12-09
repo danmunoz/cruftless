@@ -74,7 +74,7 @@ extension AppModel {
         hasStartedInitialScan = true
         isAutomaticScanPaused = false
         startMonitoring(for: activeCatalog)
-        refreshScan()
+        startScan(.everything, trigger: source == .agent ? .agent : .user)
     }
 
     /// Runs the scan that Low Power Mode held back, once it is turned off.

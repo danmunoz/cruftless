@@ -54,7 +54,7 @@ extension AppModel: @MainActor AgentStagingSnapshot {
     }
 
     /// What a command-line `scan --refresh` is decided against.
-    var agentScanConditions: AgentScanConditions {
+    public var agentScanConditions: AgentScanConditions {
         var conditions = AgentScanConditions()
         conditions.isSetupPending = isSetupPending
         conditions.isUninstallInProgress = isUninstallInProgress

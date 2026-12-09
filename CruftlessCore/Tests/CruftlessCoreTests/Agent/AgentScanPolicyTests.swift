@@ -56,8 +56,8 @@ struct AgentScanPolicyTests {
 
     @Test("An older full scan, or none, starts a user scan")
     func staleCache() {
-        #expect(decide { $0.lastFullScanCompletedAt = Self.stale } == .startUserScan)
-        #expect(decide { $0.lastFullScanCompletedAt = nil } == .startUserScan)
+        #expect(decide { $0.lastFullScanCompletedAt = Self.stale } == .startAgentScan)
+        #expect(decide { $0.lastFullScanCompletedAt = nil } == .startAgentScan)
     }
 
     @Test("A running or queued full scan is awaited, never queued behind; a partial one is not")
@@ -68,7 +68,7 @@ struct AgentScanPolicyTests {
             $0.activeScanScope = .everything
             $0.lastFullScanCompletedAt = Self.recent
         } == .answerFromCache(scannedAt: Self.recent))
-        #expect(decide { $0.activeScanScope = .locations(["derivedData"]) } == .startUserScan)
+        #expect(decide { $0.activeScanScope = .locations(["derivedData"]) } == .startAgentScan)
     }
 
     @Test("An open flow or request answers from a fresh cache and otherwise refuses as busy")
@@ -94,7 +94,7 @@ struct AgentScanPolicyTests {
         conditions.lastFullScanCompletedAt = scannedAt
         #expect(AgentScanPolicy.defaultFreshness == 60)
         #expect(AgentScanPolicy.decide(conditions, at: Self.now, freshness: 120) == .answerFromCache(scannedAt: scannedAt))
-        #expect(AgentScanPolicy.decide(conditions, at: Self.now, freshness: 30) == .startUserScan)
+        #expect(AgentScanPolicy.decide(conditions, at: Self.now, freshness: 30) == .startAgentScan)
     }
 }
 

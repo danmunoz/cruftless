@@ -1,4 +1,6 @@
 import AppKit
+import CruftlessAgentBridge
+import CruftlessAgentProtocol
 import CruftlessCore
 #if DEBUG
     import CruftlessFixtures
@@ -9,6 +11,8 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    /// The command-line socket server, which only stages and inspects requests.
+    let agentServer = AgentServerController()
     private(set) lazy var welcome = WelcomeModel(settings: model.settings, hasSavedInventory: model.hasSavedInventory)
     /// The access list the welcome shows, which is also the one Settings shows under Access.
     private(set) lazy var accessList: AccessListModel = {
@@ -26,7 +30,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.isWelcomePending = true
             welcome.onFinish = { [model] in model.welcomeDidFinish() }
         }
+        startAgentServer()
         model.startAtLaunch()
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        agentServer.stop()
+    }
+
+    /// Binds the command-line socket before the first scan is scheduled; a failed start is logged and the app runs without it.
+    private func startAgentServer() {
+        #if DEBUG
+            let variant = AgentSocketVariant.debug
+        #else
+            let variant = AgentSocketVariant.release
+        #endif
+        agentServer.start(
+            host: model,
+            variant: variant,
+            appVersion: CruftlessVersion.shortVersion(),
+            ownBundlePath: Bundle.main.bundlePath
+        )
     }
 
     /// Keeps a reopen from Finder or Spotlight from presenting the welcome again once it is done.

@@ -12,6 +12,9 @@
 		000000000000000000000130 /* cruftless in Embed CLI */ = {isa = PBXBuildFile; fileRef = 000000000000000000000122 /* cruftless */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		000000000000000000000050 /* CruftlessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000040 /* CruftlessCore */; };
 		000000000000000000000051 /* CruftlessFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000041 /* CruftlessFixtures */; };
+		000000000000000000000054 /* CruftlessAgentProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000044 /* CruftlessAgentProtocol */; };
+		000000000000000000000055 /* CruftlessAgentServer in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000045 /* CruftlessAgentServer */; };
+		000000000000000000000056 /* CruftlessAgentBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000046 /* CruftlessAgentBridge */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -63,6 +66,9 @@
 			files = (
 				000000000000000000000050 /* CruftlessCore in Frameworks */,
 				000000000000000000000051 /* CruftlessFixtures in Frameworks */,
+				000000000000000000000054 /* CruftlessAgentProtocol in Frameworks */,
+				000000000000000000000055 /* CruftlessAgentServer in Frameworks */,
+				000000000000000000000056 /* CruftlessAgentBridge in Frameworks */,
 			);
 		};
 		000000000000000230000000 /* Frameworks */ = {
@@ -118,6 +124,9 @@
 			packageProductDependencies = (
 				000000000000000000000040 /* CruftlessCore */,
 				000000000000000000000041 /* CruftlessFixtures */,
+				000000000000000000000044 /* CruftlessAgentProtocol */,
+				000000000000000000000045 /* CruftlessAgentServer */,
+				000000000000000000000046 /* CruftlessAgentBridge */,
 			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* Cruftless.app */;
@@ -525,6 +534,21 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 000000000000000000000030 /* XCLocalSwiftPackageReference "../CruftlessCore" */;
 			productName = CruftlessAgentProtocol;
+		};
+		000000000000000000000044 /* CruftlessAgentProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000030 /* XCLocalSwiftPackageReference "../CruftlessCore" */;
+			productName = CruftlessAgentProtocol;
+		};
+		000000000000000000000045 /* CruftlessAgentServer */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000030 /* XCLocalSwiftPackageReference "../CruftlessCore" */;
+			productName = CruftlessAgentServer;
+		};
+		000000000000000000000046 /* CruftlessAgentBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000030 /* XCLocalSwiftPackageReference "../CruftlessCore" */;
+			productName = CruftlessAgentBridge;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

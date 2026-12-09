@@ -44,6 +44,22 @@ struct AgentRequestSlotTests {
         #expect(slot.status(of: summary(2).id, at: Self.start)?.state == .staged)
     }
 
+    @Test("A replaced result stays readable by id for its retention, never through status")
+    func displacedResult() {
+        var slot = slot()
+        _ = slot.stage(summary(), at: Self.start)
+        _ = slot.send(.open, to: summary().id, at: Self.start)
+        _ = slot.send(.decline, to: summary().id, at: Self.start)
+        #expect(slot.displacedStatus(of: summary().id, at: Self.start) == nil)
+
+        _ = slot.stage(summary(2), at: Self.start.addingTimeInterval(10))
+
+        #expect(slot.status(of: summary().id, at: Self.start.addingTimeInterval(10)) == nil)
+        #expect(slot.displacedStatus(of: summary().id, at: Self.start.addingTimeInterval(10))?.state == .declined)
+        #expect(slot.displacedStatus(of: summary(2).id, at: Self.start.addingTimeInterval(10)) == nil)
+        #expect(slot.displacedStatus(of: summary().id, at: Self.start.addingTimeInterval(601)) == nil)
+    }
+
     @Test("Expiry applies on every read, without the timer")
     func lazyExpiry() {
         var slot = slot()

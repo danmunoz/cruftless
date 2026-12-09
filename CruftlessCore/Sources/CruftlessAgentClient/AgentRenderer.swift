@@ -59,7 +59,7 @@ public enum AgentRenderer {
         lines.append("last scan:    \(visible(info.lastScanAt ?? "none yet"))")
         if info.scanning { lines.append("a scan is running") }
         if info.cleanupInFlight { lines.append("a cleanup is running") }
-        if let open = info.openRequestID { lines.append("open request: \(visible(open))") }
+        if info.requestInFlight { lines.append("a cleanup request is open") }
         return lines.joined(separator: "\n") + "\n"
     }
 

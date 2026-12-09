@@ -117,6 +117,11 @@ final class AgentRequestCoordinator {
         return slot.status(of: id, at: now())
     }
 
+    /// The request's state, or its final state when a later request replaced it within its retention.
+    func result(of id: UUID) -> AgentRequestStatus? {
+        status(of: id) ?? slot.displacedStatus(of: id, at: now())
+    }
+
     /// Reads the open request's figures from the live rows again; it reads nothing while no request is open.
     func refreshLiveFigures() {
         guard let status = displayedStatus, status.state.isOpen else {
@@ -191,8 +196,8 @@ final class AgentRequestCoordinator {
         switch decision {
         case .startInitialScan:
             model.startInitialScanIfNeeded(source: .agent)
-        case .startUserScan:
-            model.startScan(.everything, trigger: .user)
+        case .startAgentScan:
+            model.startScan(.everything, trigger: .agent)
         case .refuse, .deferredForLowPowerMode, .answerFromCache, .awaitRunningScan:
             break
         }

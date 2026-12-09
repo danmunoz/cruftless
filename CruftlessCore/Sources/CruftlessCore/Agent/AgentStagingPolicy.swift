@@ -28,7 +28,8 @@ public enum AgentStagingPolicy {
         if snapshot.hasOpenCleanupFlow { throw .cleanupFlowOpen }
     }
 
-    static func activeLocation(
+    /// The tracked location `id` names, refused when it is unknown or its platform is turned off.
+    public static func activeLocation(
         _ id: String,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> TrackedLocation {
@@ -59,7 +60,7 @@ public enum AgentStagingPolicy {
     }
 
     /// The scan's listing for a location that has one, or nil for a location without a drill-down.
-    static func currentListing(
+    public static func currentListing(
         for location: TrackedLocation,
         in snapshot: some AgentStagingSnapshot
     ) throws(DeletionPlanningError) -> DrillDownContent? {

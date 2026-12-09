@@ -62,6 +62,8 @@ public struct AgentRequestSlot: Sendable, Equatable {
     }
 
     private var record: Record?
+    /// The resolved request the latest stage replaced, kept for its retention so a requester still waiting can read its result.
+    private var displaced: Record?
     public let timeToLive: TimeInterval
     public let retention: TimeInterval
     public let reviewIdleLimit: TimeInterval
@@ -95,6 +97,12 @@ public struct AgentRequestSlot: Sendable, Equatable {
     public func status(of id: UUID, at now: Date) -> AgentRequestStatus? {
         guard let current = current(at: now), current.summary.id == id else { return nil }
         return current
+    }
+
+    /// The final state of a resolved request a later one replaced, or nil once its retention ends or for any other id.
+    public func displacedStatus(of id: UUID, at now: Date) -> AgentRequestStatus? {
+        guard let displaced, displaced.summary.id == id, displaced.machine.isRetained(at: now) else { return nil }
+        return AgentRequestStatus(summary: displaced.summary, state: displaced.machine.state)
     }
 
     /// The retained request and its state at `now`, open or resolved, or nil when the slot is empty.
@@ -140,6 +148,7 @@ public struct AgentRequestSlot: Sendable, Equatable {
             record = current
         }
         if !current.machine.isRetained(at: now) { record = nil }
+        if let displaced, !displaced.machine.isRetained(at: now) { self.displaced = nil }
         return effects
     }
 
@@ -150,6 +159,7 @@ public struct AgentRequestSlot: Sendable, Equatable {
             return Answer(result: .failure(.agentRequestOpen(wait)), effects: expired)
         }
         let machine = AgentRequestStateMachine(stagedAt: now, timeToLive: timeToLive, retention: retention)
+        displaced = record ?? displaced
         record = Record(summary: summary, machine: machine)
         return Answer(result: .success(summary), effects: expired + [.cancelExpiry, .scheduleExpiry(fireAt: machine.expiresAt)])
     }
