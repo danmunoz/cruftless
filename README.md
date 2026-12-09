@@ -158,8 +158,9 @@ on its `PATH`. Reinstall points the link at the copy of Cruftless you are
 running; Remove deletes only the link.
 
 **Teach your agent.** In the same pane, Install under Agent Skill links the
-bundled skill into `~/.claude/skills` (Claude Code) or `~/.codex/skills`
-(Codex). The skill stays inside the app and updates with it. For other agents,
+bundled skill, `cruftless-xcode-android-cleanup`, into `~/.claude/skills`
+(Claude Code) or `~/.codex/skills` (Codex). The skill stays inside the app and
+updates with it. For other agents,
 print it with `cruftless skill`. Sandboxed agents need the socket allowed. It
 lives at `~/Library/Application Support/Cruftless/Agent/agent.sock`.
 

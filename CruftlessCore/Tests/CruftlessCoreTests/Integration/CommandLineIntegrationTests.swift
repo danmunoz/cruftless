@@ -45,7 +45,7 @@ private struct LinkFixture {
     }
 
     func skillLinkPath(_ host: AgentSkillHost) -> String {
-        home.appendingPathComponent("\(host.configFolder)/skills/cruftless").path
+        home.appendingPathComponent("\(host.configFolder)/skills/cruftless-xcode-android-cleanup").path
     }
 
     func destination(_ path: String) throws -> String {
@@ -174,7 +174,7 @@ struct CommandLineIntegrationTests {
 
         try integration.installSkill(for: host)
 
-        #expect(try fixture.destination(fixture.skillLinkPath(host)) == fixture.app.path + "/Contents/Resources/skills/cruftless")
+        #expect(try fixture.destination(fixture.skillLinkPath(host)) == fixture.app.path + "/" + CommandLineIntegration.skillBundlePath)
         #expect(integration.status().skills[host] == .installed)
 
         try integration.removeSkill(for: host)
@@ -236,7 +236,7 @@ struct CommandLineIntegrationTests {
         )
         try FileManager.default.createSymbolicLink(
             atPath: fixture.skillLinkPath(.codex),
-            withDestinationPath: fixture.otherApp.path + "/Contents/Resources/skills/cruftless"
+            withDestinationPath: fixture.otherApp.path + "/Contents/Resources/skills/cruftless-xcode-android-cleanup"
         )
 
         #expect(try integration.removeLinksForUninstall())
@@ -248,6 +248,25 @@ struct CommandLineIntegrationTests {
         TestFileSystem.removeDirectoryRecursively(at: fixture.otherApp)
         #expect(try integration.removeLinksForUninstall())
         #expect(integration.status().skills[.codex] == .notInstalled)
+    }
+
+    @Test("The bundled skill's name matches its folder and the link, and says what it does in case it is all an agent sees")
+    func bundledSkillName() throws {
+        let repository = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let skill = repository.appendingPathComponent("Cruftless/AgentSkill/\(CommandLineIntegration.skillName)/SKILL.md")
+        let text = try String(contentsOf: skill, encoding: .utf8)
+        let frontMatter = text.components(separatedBy: "\n---\n").first ?? ""
+        let fields = Dictionary(uniqueKeysWithValues: frontMatter.split(separator: "\n").compactMap { line -> (String, String)? in
+            let parts = line.split(separator: ":", maxSplits: 1)
+            return parts.count == 2 ? (String(parts[0]), parts[1].trimmingCharacters(in: .whitespaces)) : nil
+        })
+        #expect(fields["name"] == CommandLineIntegration.skillName)
+        #expect(CommandLineIntegration.skillName.contains("xcode") && CommandLineIntegration.skillName.contains("android"))
+        let description = try #require(fields["description"])
+        #expect(description.hasPrefix("Clears Xcode Derived Data"))
+        #expect(description.count <= 250)
     }
 
     @Test("An app on a disk image or translocated refuses to install, so no link points at a temporary path")

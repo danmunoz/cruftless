@@ -89,8 +89,9 @@ public protocol CommandLineIntegrating: Sendable {
 public struct CommandLineIntegration: CommandLineIntegrating, UninstallLinkRemoving {
     public static let toolName = "cruftless"
     public static let toolBundlePath = "Contents/Helpers/cruftless"
-    public static let skillName = "cruftless"
-    public static let skillBundlePath = "Contents/Resources/skills/cruftless"
+    /// The skill's folder and front-matter name, which says what it does because agents may see only the name.
+    public static let skillName = "cruftless-xcode-android-cleanup"
+    public static let skillBundlePath = "Contents/Resources/skills/\(skillName)"
 
     let app: URL
     let home: URL

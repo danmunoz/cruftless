@@ -170,7 +170,7 @@ require_helper_executable() {
 }
 
 verify_bundled_skill() {
-  [[ -f "$1/Contents/Resources/skills/cruftless/SKILL.md" ]] || die "app lacks Contents/Resources/skills/cruftless/SKILL.md"
+  [[ -f "$1/Contents/Resources/skills/cruftless-xcode-android-cleanup/SKILL.md" ]] || die "app lacks Contents/Resources/skills/cruftless-xcode-android-cleanup/SKILL.md"
 }
 
 verify_signed_helper() {

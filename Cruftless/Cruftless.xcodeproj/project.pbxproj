@@ -15,7 +15,7 @@
 		000000000000000000000054 /* CruftlessAgentProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000044 /* CruftlessAgentProtocol */; };
 		000000000000000000000055 /* CruftlessAgentServer in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000045 /* CruftlessAgentServer */; };
 		000000000000000000000056 /* CruftlessAgentBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000046 /* CruftlessAgentBridge */; };
-		000000000000000000000131 /* cruftless in Embed Agent Skill */ = {isa = PBXBuildFile; fileRef = 000000000000000000000123 /* cruftless */; };
+		000000000000000000000131 /* cruftless-xcode-android-cleanup in Embed Agent Skill */ = {isa = PBXBuildFile; fileRef = 000000000000000000000123 /* cruftless-xcode-android-cleanup */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,7 +46,7 @@
 			dstPath = skills;
 			dstSubfolderSpec = 7;
 			files = (
-				000000000000000000000131 /* cruftless in Embed Agent Skill */,
+				000000000000000000000131 /* cruftless-xcode-android-cleanup in Embed Agent Skill */,
 			);
 			name = "Embed Agent Skill";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -55,7 +55,7 @@
 
 /* Begin PBXFileReference section */
 		000000000000000000000122 /* cruftless */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = cruftless; sourceTree = BUILT_PRODUCTS_DIR; };
-		000000000000000000000123 /* cruftless */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AgentSkill/cruftless; sourceTree = SOURCE_ROOT; };
+		000000000000000000000123 /* cruftless-xcode-android-cleanup */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AgentSkill/cruftless-xcode-android-cleanup; sourceTree = SOURCE_ROOT; };
 		000000000000000000000121 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
 		000000000000000000000120 /* Cruftless.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cruftless.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -98,7 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000121 /* Version.xcconfig */,
-				000000000000000000000123 /* cruftless */,
+				000000000000000000000123 /* cruftless-xcode-android-cleanup */,
 				000000000000000000000010 /* Cruftless */,
 				000000000000000000000011 /* CruftlessCLI */,
 				000000000000000000000020 /* Products */,

@@ -51,7 +51,7 @@
             tool: .otherCopy(link: homebrewBin, appPath: oldCopy),
             skills: [
                 .claudeCode: .otherCopy(appPath: oldCopy),
-                .codex: .occupied(link: URL(fileURLWithPath: "/Users/dev/.codex/skills/cruftless"))
+                .codex: .occupied(link: URL(fileURLWithPath: "/Users/dev/.codex/skills/cruftless-xcode-android-cleanup"))
             ]
         )
 

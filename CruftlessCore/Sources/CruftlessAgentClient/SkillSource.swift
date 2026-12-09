@@ -29,7 +29,7 @@ public struct MissingSkillSource: SkillSource {
 /// Reads the bundled skill's `SKILL.md` from the app enclosing this binary.
 public struct BundleSkillSource: SkillSource {
     /// The skill folder inside the app bundle, which the Settings install links to.
-    public static let skillFolder = "Contents/Resources/skills/cruftless"
+    public static let skillFolder = "Contents/Resources/skills/cruftless-xcode-android-cleanup"
     public static let resourceName = "SKILL.md"
 
     public let enclosingApp: @Sendable () -> URL?
