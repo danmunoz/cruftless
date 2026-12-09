@@ -145,6 +145,26 @@ struct CommandLineIntegrationTests {
         #expect(try fixture.destination(fixture.toolLinkPath) == fixture.app.path + "/Contents/Helpers/cruftless")
     }
 
+    @Test("When Homebrew installed Cruftless, Install uses ~/.local/bin so the cask can link its own bin later")
+    func homebrewInstallUsesUserBin() throws {
+        let fixture = try LinkFixture()
+        defer { fixture.remove() }
+        try FileManager.default.createDirectory(
+            at: fixture.homebrew.appendingPathComponent("Caskroom/cruftless"),
+            withIntermediateDirectories: true
+        )
+        let integration = fixture.integration
+        let userLink = fixture.home.appendingPathComponent(".local/bin/cruftless")
+        #expect(integration.status().tool == .notInstalled(installsTo: userLink))
+
+        try integration.installTool()
+
+        #expect(integration.status().tool == .installed(link: userLink))
+        #expect(!FileManager.default.fileExists(atPath: fixture.toolLinkPath))
+        try integration.removeTool()
+        #expect(integration.status().tool == .notInstalled(installsTo: userLink))
+    }
+
     @Test("Each skill links its tool's skills folder to the bundled skill folder", arguments: AgentSkillHost.allCases)
     func installSkill(host: AgentSkillHost) throws {
         let fixture = try LinkFixture()

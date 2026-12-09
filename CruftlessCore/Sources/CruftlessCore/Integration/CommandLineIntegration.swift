@@ -225,10 +225,11 @@ public struct CommandLineIntegration: CommandLineIntegrating, UninstallLinkRemov
         homebrewPrefixes.map { $0.appendingPathComponent("bin", isDirectory: true) } + [userBinFolder]
     }
 
-    /// The first Homebrew `bin` that exists and is writable, else `~/.local/bin`.
+    /// The first writable Homebrew `bin`, else `~/.local/bin`, which is also used whenever Homebrew installed Cruftless.
     private func installFolder() -> URL {
-        homebrewPrefixes.map { $0.appendingPathComponent("bin", isDirectory: true) }
-            .first { isWritableFolder($0) } ?? userBinFolder
+        let bins = homebrewPrefixes.map { $0.appendingPathComponent("bin", isDirectory: true) }
+        guard !bins.contains(where: isHomebrewManaged) else { return userBinFolder }
+        return bins.first { isWritableFolder($0) } ?? userBinFolder
     }
 
     private func isWritableFolder(_ url: URL) -> Bool {
