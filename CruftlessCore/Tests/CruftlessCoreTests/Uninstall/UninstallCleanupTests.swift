@@ -50,6 +50,16 @@ struct UninstallCleanupTests {
         }
     }
 
+    private struct Links: UninstallLinkRemoving {
+        let log: Log
+        let result: Result<Bool, Failure>
+
+        func removeLinksForUninstall() throws -> Bool {
+            log.append("links")
+            return try result.get()
+        }
+    }
+
     private struct LedgerFixture {
         let scratch = ScratchDefaults()
         let defaults: UserDefaults
@@ -78,14 +88,15 @@ struct UninstallCleanupTests {
             loginItem: LoginItem(log: log, result: .success(true)),
             reminders: Reminders(log: log),
             privacyGrants: Grants(log: log, failure: nil),
+            links: Links(log: log, result: .success(true)),
             accessLedger: ledger
         )
 
         let results = await cleanup.run()
 
-        #expect(log.all == ["loginItem", "reminders", "grants:com.example.app"])
-        #expect(results.map(\.step) == [.loginItem, .reminders, .privacyGrants])
-        #expect(results.map(\.outcome) == [.done, .done, .done])
+        #expect(log.all == ["loginItem", "reminders", "grants:com.example.app", "links"])
+        #expect(results.map(\.step) == [.loginItem, .reminders, .privacyGrants, .commandLineLinks])
+        #expect(results.map(\.outcome) == [.done, .done, .done, .done])
         #expect(ledger.askedAreas().isEmpty)
     }
 
@@ -99,13 +110,14 @@ struct UninstallCleanupTests {
             loginItem: LoginItem(log: log, result: .failure(Failure(errorDescription: "login refused"))),
             reminders: Reminders(log: log),
             privacyGrants: Grants(log: log, failure: Failure(errorDescription: "tcc refused")),
+            links: Links(log: log, result: .failure(Failure(errorDescription: "link refused"))),
             accessLedger: ledger
         )
 
         let results = await cleanup.run()
 
-        #expect(log.all.count == 3)
-        #expect(results.map(\.outcome) == [.failed("login refused"), .done, .failed("tcc refused")])
+        #expect(log.all.count == 4)
+        #expect(results.map(\.outcome) == [.failed("login refused"), .done, .failed("tcc refused"), .failed("link refused")])
         #expect(ledger.askedAreas().isEmpty, "a failed reset still forgets every asked area")
     }
 
@@ -119,10 +131,12 @@ struct UninstallCleanupTests {
             loginItem: LoginItem(log: log, result: .success(false)),
             reminders: Reminders(log: log),
             privacyGrants: Grants(log: log, failure: nil),
+            links: Links(log: log, result: .success(false)),
             accessLedger: ledger
         ).run()
 
         #expect(results.first?.outcome == .nothingToDo)
+        #expect(results.last?.outcome == .nothingToDo)
     }
 
     @Test("tccutil reports an unknown bundle identifier as a failure with its own message")

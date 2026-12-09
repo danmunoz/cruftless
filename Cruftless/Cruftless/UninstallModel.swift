@@ -119,7 +119,8 @@ final class UninstallModel {
             let registrations = await UninstallCleanup(
                 bundleIdentifier: footprint.bundleIdentifier,
                 loginItem: SystemLoginItemUnregistrar(),
-                reminders: UserNotificationReminderCenter()
+                reminders: UserNotificationReminderCenter(),
+                links: CommandLineIntegration()
             ).run()
             let result = plan.isEmpty ? nil : await appModel.deletionExecutor.execute(plan)
             stage = .finished(UninstallReport(

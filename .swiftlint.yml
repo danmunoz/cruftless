@@ -48,8 +48,9 @@ custom_rules:
     excluded:
       - ".*/Safety/DeletionExecutor\\.swift"
       - ".*/Sources/CruftlessAgentServer/AgentSocketFile\\.swift"
+      - ".*/Sources/CruftlessCore/Integration/BundleLinkFile\\.swift"
       - ".*/Tests/(CruftlessCoreTests|CruftlessAgentTests|CruftlessAgentServerTests|CruftlessAgentBridgeTests)/Support/TestFileSystem\\.swift"
-    message: "Deletion primitives may only be called inside DeletionExecutor.swift (guarded), AgentSocketFile.swift (stale socket), or the test-only TestFileSystem helper."
+    message: "Deletion primitives may only be called inside DeletionExecutor.swift (guarded), AgentSocketFile.swift (stale socket), BundleLinkFile.swift (its own links), or the test-only TestFileSystem helper."
     severity: error
   agent_cli_imports:
     name: "Agent CLI targets stay off Core"

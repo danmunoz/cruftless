@@ -7,6 +7,7 @@ import SwiftUI
 public enum SettingsSection: CaseIterable, Identifiable, Hashable {
     case general
     case access
+    case agents
     case support
     case about
 
@@ -18,6 +19,7 @@ public enum SettingsSection: CaseIterable, Identifiable, Hashable {
         switch self {
         case .general: "General"
         case .access: "Access"
+        case .agents: "CLI and Agents"
         case .support: "Support"
         case .about: "About"
         }
@@ -27,6 +29,7 @@ public enum SettingsSection: CaseIterable, Identifiable, Hashable {
         switch self {
         case .general: "gearshape"
         case .access: "hand.raised"
+        case .agents: "terminal"
         case .support: "questionmark.circle"
         case .about: "info.circle"
         }
@@ -39,6 +42,7 @@ public struct SettingsView: View {
     public let appModel: AppModel?
     @State private var selection: SettingsSection
     @State private var accessModel: AccessListModel
+    @State private var commandLineModel: CommandLineIntegrationModel
     private let discoversToolchainsOnAppear: Bool
 
     public init(
@@ -46,6 +50,7 @@ public struct SettingsView: View {
         simulatorToolchainResolver: SimulatorToolchainResolver = .shared,
         appModel: AppModel? = nil,
         accessModel: AccessListModel? = nil,
+        commandLineModel: CommandLineIntegrationModel? = nil,
         initialSection: SettingsSection = .general,
         discoversToolchainsOnAppear: Bool = true
     ) {
@@ -55,6 +60,7 @@ public struct SettingsView: View {
         self.discoversToolchainsOnAppear = discoversToolchainsOnAppear
         _selection = State(initialValue: initialSection)
         _accessModel = State(initialValue: accessModel ?? appModel?.makeAccessListModel() ?? AccessListModel())
+        _commandLineModel = State(initialValue: commandLineModel ?? CommandLineIntegrationModel())
     }
 
     public var body: some View {
@@ -69,6 +75,12 @@ public struct SettingsView: View {
                 AccessSettingsPane(model: accessModel)
             } label: {
                 Label(SettingsSection.access.title, systemImage: SettingsSection.access.symbol)
+            }
+
+            Tab(value: .agents) {
+                CLIAndAgentsSettingsPane(model: commandLineModel)
+            } label: {
+                Label(SettingsSection.agents.title, systemImage: SettingsSection.agents.symbol)
             }
 
             Tab(value: .support) {
@@ -130,6 +142,15 @@ enum SettingsMetrics {
             settings: .preview(),
             accessModel: .preview(PreviewFixtures.accessAreasMixed),
             initialSection: .access,
+            discoversToolchainsOnAppear: false
+        )
+    }
+
+    #Preview("Settings: CLI and Agents") {
+        SettingsView(
+            settings: .preview(),
+            commandLineModel: .preview(CommandLineIntegrationPreviewFixtures.fresh),
+            initialSection: .agents,
             discoversToolchainsOnAppear: false
         )
     }

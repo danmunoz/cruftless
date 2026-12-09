@@ -151,17 +151,17 @@ in the background if it is not running, once the first-run welcome is done.
 `cruftless --help` lists the exit codes.
 
 **Install.** The Homebrew cask links `cruftless` onto your `PATH`. For a DMG
-install, link the binary inside the app yourself, and make sure `~/.local/bin` is on
-your `PATH` (`/usr/local/bin` may not exist on Apple silicon and needs `sudo`):
+install, open Settings > CLI and Agents and click Install under Command-Line
+Tool. It adds a link in `/opt/homebrew/bin` (or `/usr/local/bin`) when that
+folder is writable, and in `~/.local/bin` otherwise, which your shell may need
+on its `PATH`. Reinstall points the link at the copy of Cruftless you are
+running; Remove deletes only the link.
 
-```bash
-mkdir -p ~/.local/bin
-ln -s /Applications/Cruftless.app/Contents/Helpers/cruftless ~/.local/bin/cruftless
-```
-
-**Teach your agent.** Print the skill with `cruftless skill` and add it to your
-agent's instructions or skills folder. Sandboxed agents need the socket
-allowed. It lives at `~/Library/Application Support/Cruftless/Agent/agent.sock`.
+**Teach your agent.** In the same pane, Install under Agent Skill links the
+bundled skill into `~/.claude/skills` (Claude Code) or `~/.codex/skills`
+(Codex). The skill stays inside the app and updates with it. For other agents,
+print it with `cruftless skill`. Sandboxed agents need the socket allowed. It
+lives at `~/Library/Application Support/Cruftless/Agent/agent.sock`.
 
 - Claude Code: add the socket path to `sandbox.network.allowUnixSockets`, or
   `cruftless` to `sandbox.excludedCommands`.
