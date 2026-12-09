@@ -1,3 +1,8 @@
+---
+name: cruftless
+description: Frees disk space taken by Xcode, simulator and Android development data through the cruftless CLI, which asks the Cruftless app and leaves every deletion to the user's approval. Use when disk space is low ("No space left on device") or the task involves Derived Data, Xcode Archives, simulators, simulator runtimes, Android SDK packages, AVDs or Gradle caches.
+---
+
 # Cruftless: free disk space from Xcode, simulator and Android build data
 
 Use `cruftless` when the task is low disk space ("No space left on device"), stale Derived Data, Xcode Archives, simulators or runtimes, or Android SDK, AVD and Gradle data.

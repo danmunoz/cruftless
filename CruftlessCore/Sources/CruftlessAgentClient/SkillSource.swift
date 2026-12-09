@@ -26,9 +26,11 @@ public struct MissingSkillSource: SkillSource {
     }
 }
 
-/// Reads `agent-skill.md` from the Resources folder of the app enclosing this binary.
+/// Reads the bundled skill's `SKILL.md` from the app enclosing this binary.
 public struct BundleSkillSource: SkillSource {
-    public static let resourceName = "agent-skill.md"
+    /// The skill folder inside the app bundle, which the Settings install links to.
+    public static let skillFolder = "Contents/Resources/skills/cruftless"
+    public static let resourceName = "SKILL.md"
 
     public let enclosingApp: @Sendable () -> URL?
     public let readFile: @Sendable (URL) throws -> Data
@@ -49,7 +51,7 @@ public struct BundleSkillSource: SkillSource {
             throw AgentError.unavailable(.notInstalled, "This cruftless binary is not inside Cruftless.app.")
         }
         let verified = try AppBundleLocator.verified(app, identifier: bundleIdentifier)
-        let file = verified.appendingPathComponent("Contents/Resources/\(Self.resourceName)")
+        let file = verified.appendingPathComponent("\(Self.skillFolder)/\(Self.resourceName)")
         let data: Data
         do {
             data = try readFile(file)

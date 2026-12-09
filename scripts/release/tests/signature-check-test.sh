@@ -79,8 +79,8 @@ if bash -c 'source "$1"; verify_bundled_skill "$2"' _ "$RELEASE_ROOT/scripts/rel
 	echo "expected a missing skill file to be rejected" >&2
 	exit 1
 fi
-mkdir -p "$helper_app/Contents/Resources"
-: > "$helper_app/Contents/Resources/agent-skill.md"
+mkdir -p "$helper_app/Contents/Resources/skills/cruftless"
+: > "$helper_app/Contents/Resources/skills/cruftless/SKILL.md"
 verify_bundled_skill "$helper_app" || { echo "expected the skill file to pass" >&2; exit 1; }
 
 # Universal check: the helper must carry both architectures.

@@ -27,7 +27,7 @@ struct BundleSkillSourceTests {
     @Test("reads the skill from the enclosing app's Resources")
     func readsFromResources() throws {
         let source = source { url in
-            #expect(url.path == "/Applications/Cruftless.app/Contents/Resources/agent-skill.md")
+            #expect(url.path == "/Applications/Cruftless.app/Contents/Resources/skills/cruftless/SKILL.md")
             return Data("# skill\n".utf8)
         }
         #expect(try source.skillText() == "# skill\n")
@@ -52,7 +52,7 @@ struct BundleSkillSourceTests {
         struct Failure: Error {}
         let error = failure(source { _ in throw Failure() })
         #expect(error?.kind == .protocolError)
-        #expect(error?.message.contains("/Applications/Cruftless.app/Contents/Resources/agent-skill.md") == true)
+        #expect(error?.message.contains("/Applications/Cruftless.app/Contents/Resources/skills/cruftless/SKILL.md") == true)
     }
 
     @Test("invalid UTF-8 is refused")
