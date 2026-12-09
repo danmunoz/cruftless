@@ -9,12 +9,16 @@ public enum AgentStageTarget: Sendable, Hashable {
 public struct AgentStageRequest: Sendable, Hashable {
     public let location: String
     public let target: AgentStageTarget
+    /// Seconds to wait for the user once the request is staged.
     public let waitSeconds: Int
+    /// Seconds to wait, in arrival order, for the app to take the request while it is busy; 0 answers busy at once.
+    public let waitForSlotSeconds: Int
 
-    public init(location: String, target: AgentStageTarget, waitSeconds: Int) {
+    public init(location: String, target: AgentStageTarget, waitSeconds: Int, waitForSlotSeconds: Int = 0) {
         self.location = location
         self.target = target
         self.waitSeconds = waitSeconds
+        self.waitForSlotSeconds = waitForSlotSeconds
     }
 }
 
@@ -26,6 +30,12 @@ public enum AgentRequest: Sendable, Hashable {
     case requestStatus(id: String, wait: Int?)
     case cancel(id: String)
     case unknown(String)
+
+    /// The oldest app protocol minor that honours every field this request sets.
+    public var minimumMinorVersion: Int {
+        if case let .stage(stage) = self, stage.waitForSlotSeconds > 0 { return 2 }
+        return 0
+    }
 }
 
 public struct AgentRequestEnvelope: Sendable, Hashable, Codable {

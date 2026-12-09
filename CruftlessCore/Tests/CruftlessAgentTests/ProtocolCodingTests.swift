@@ -122,6 +122,22 @@ struct ProtocolCodingTests {
         #expect(decoded.tier == .unknown)
     }
 
+    @Test("A stage's slot wait goes on the wire only when set, and an older stage reads as no slot wait")
+    func stageWaitForSlot() throws {
+        let waiting = AgentRequest.stage(AgentStageRequest(location: "l", target: .all, waitSeconds: 5, waitForSlotSeconds: 40))
+        let line = try codec.encode(AgentRequestEnvelope(id: "1", request: waiting))
+        #expect(try #require(String(bytes: line, encoding: .utf8)).contains(#""waitForSlot":40"#))
+        #expect(try codec.decode(AgentRequestEnvelope.self, from: line).request == waiting)
+        #expect(waiting.minimumMinorVersion == 2)
+
+        let plain = AgentRequest.stage(AgentStageRequest(location: "l", target: .all, waitSeconds: 5))
+        let plainLine = try codec.encode(AgentRequestEnvelope(id: "1", request: plain))
+        #expect(try !#require(String(bytes: plainLine, encoding: .utf8)).contains("waitForSlot"))
+        #expect(plain.minimumMinorVersion == 0)
+        let older = #"{"id":"1","request":{"kind":"stage","location":"l","all":true,"wait":5}}"#
+        #expect(try codec.decode(AgentRequestEnvelope.self, from: Data(older.utf8)).request == plain)
+    }
+
     @Test("Stage naming two targets is a decode error")
     func stageNamingTwoTargetsIsADecodeError() {
         let json = #"{"id":"1","request":{"kind":"stage","location":"l","items":["a"],"selector":"orphaned"}}"#
@@ -195,6 +211,6 @@ struct ProtocolCodingTests {
         let line = Data(#"{"protocolVersion":{"major":1,"minor":0},"scanning":true,"cleanupInFlight":false,"openRequestID":"r"}"#.utf8)
         let status = try JSONDecoder().decode(AgentStatusInfo.self, from: line)
         #expect(status == AgentStatusInfo(protocolVersion: AgentProtocolVersion(major: 1, minor: 0), scanning: true))
-        #expect(AgentProtocolVersion.current == AgentProtocolVersion(major: 1, minor: 1))
+        #expect(AgentProtocolVersion.current == AgentProtocolVersion(major: 1, minor: 2))
     }
 }

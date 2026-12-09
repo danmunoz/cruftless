@@ -27,8 +27,9 @@ public enum AgentArgumentParser {
       scan [--refresh]                        One row per tracked location
       list <location> [--select <selector>] [--limit N]
                                               Items in one location, largest first
-      request <location> (--items <id>... | --select <selector> | --all) [--wait <s>]
-                                              Ask the user to approve a cleanup (default wait 60 s)
+      request <location> (--items <id>... | --select <selector> | --all) [--wait <s>] [--wait-for-slot <s>]
+                                              Ask the user to approve a cleanup (default wait 60 s);
+                                              --wait-for-slot waits, in turn, while Cruftless is busy
       request-status <request-id> [--wait <s>]
       cancel <request-id>
       skill                                   Print the agent skill
@@ -43,7 +44,9 @@ public enum AgentArgumentParser {
       3 refused at planning
     """
 
-    private static let optionNames: Set<String> = ["--items", "--select", "--all", "--wait", "--limit", "--refresh", "--json", "--help"]
+    private static let optionNames: Set<String> = [
+        "--items", "--select", "--all", "--wait", "--wait-for-slot", "--limit", "--refresh", "--json", "--help"
+    ]
 
     public static func parse(_ arguments: [String]) throws -> AgentInvocation {
         var json = false
@@ -105,6 +108,7 @@ public enum AgentArgumentParser {
         let selector = try reader.selector()
         let all = reader.flag("--all")
         let wait = try reader.integer("--wait", minimum: 0, maximum: maxWaitSeconds) ?? defaultWaitSeconds
+        let waitForSlot = try reader.integer("--wait-for-slot", minimum: 0, maximum: maxWaitSeconds) ?? 0
         let location = try reader.positional("location")
         try reader.finish()
         let chosen = [items != nil, selector != nil, all].count(where: { $0 })
@@ -113,7 +117,7 @@ public enum AgentArgumentParser {
         }
         let target: AgentStageTarget =
             if let items { .items(items) } else if let selector { .selector(selector) } else { .all }
-        return .request(location: location, target: target, wait: wait)
+        return .request(location: location, target: target, wait: wait, waitForSlot: waitForSlot)
     }
 
     private struct ArgumentReader {

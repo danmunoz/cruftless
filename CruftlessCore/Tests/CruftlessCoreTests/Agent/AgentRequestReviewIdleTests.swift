@@ -132,9 +132,14 @@ struct AgentRequestWaitCopyTests {
 
     @Test("The copy is singular for one minute and never names a requester or uses an em dash")
     func copy() {
-        let texts = [AgentRequestWait.expiresInMinutes(1), .expiresInMinutes(7), .reviewingNow, .running].map(\.copy)
+        let waits: [AgentRequestWait] = [
+            .expiresInMinutes(1), .expiresInMinutes(7), .reviewingNow, .running, .queued(ahead: 1), .queued(ahead: 3)
+        ]
+        let texts = waits.map(\.copy)
         #expect(texts[0] == "Another cleanup request is waiting in Cruftless. It expires in about 1 minute.")
         #expect(texts[2] == "Another cleanup request is being reviewed in Cruftless now. Try again once it is resolved.")
+        #expect(texts[4] == "Another cleanup request is waiting for Cruftless ahead of this one. Try again later.")
+        #expect(texts[5] == "3 other cleanup requests are waiting for Cruftless ahead of this one. Try again later.")
         for text in texts {
             #expect(!text.contains("\u{2014}"))
             #expect(!text.contains(" via "))

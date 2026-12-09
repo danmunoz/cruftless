@@ -110,7 +110,10 @@ public enum CruftlessCLI {
             let timeout = min(TimeInterval(command.responseTimeout), environment.responseTimeoutCap ?? .infinity)
             let response = try await runBlocking {
                 defer { connection.close() }
-                _ = try client.handshake(connection)
+                let welcome = try client.handshake(connection)
+                guard welcome.protocolVersion.minor >= request.minimumMinorVersion else {
+                    throw AgentError.protocolFailure(olderAppMessage)
+                }
                 return try client.perform(request, over: connection, timeout: timeout)
             }
             emit(AgentRenderer.render(response, json: json), environment)
@@ -124,6 +127,8 @@ public enum CruftlessCLI {
             return AgentExitMapping.exitCode(for: failure).rawValue
         }
     }
+
+    static let olderAppMessage = "The running Cruftless is older than this command and does not support that option. Restart Cruftless."
 
     private static func emit(_ output: RenderedOutput, _ environment: CLIEnvironment) {
         if !output.stdout.isEmpty { environment.writeOut(output.stdout) }

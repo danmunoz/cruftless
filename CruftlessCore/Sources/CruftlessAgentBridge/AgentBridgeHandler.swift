@@ -13,7 +13,7 @@ public final class AgentBridgeHandler: AgentRequestHandling {
         public var waitUnit: Duration
         /// How long `scan --refresh` waits for a scan before answering `queued`.
         public var scanWaitLimit: Duration
-        /// The longest `--wait` honoured, in requested seconds, so one waiting client cannot hold the server.
+        /// The longest `--wait` or `--wait-for-slot` honoured, in requested seconds, so one waiting client cannot hold the server.
         public var maxWaitSeconds: Int
 
         public static let defaultMaxWaitSeconds = 300
@@ -42,6 +42,7 @@ public final class AgentBridgeHandler: AgentRequestHandling {
     private let appVersion: String?
     private let timing: Timing
     private let isShutDown = Mutex(false)
+    let slotLine = AgentSlotLine()
 
     @MainActor
     public init(host: any AgentRequestHost, appVersion: String?, timing: Timing = Timing()) {
@@ -178,7 +179,13 @@ public final class AgentBridgeHandler: AgentRequestHandling {
         }
         let requester = await AgentRequesterLabel(context.peerLabel().description)
         let staging = AgentStagingRequest(locationId: request.location, scope: scope)
-        switch await onHost({ $0.stageAgentRequest(staging, requester: requester) }) {
+        let slotSeconds = min(max(0, request.waitForSlotSeconds), timing.maxWaitSeconds)
+        let result = slotSeconds > 0
+            ? await stageInTurn(staging, requester: requester, seconds: slotSeconds)
+            : await stageNow(staging, requester: requester)
+        switch result {
+        case nil:
+            return Self.quitting
         case let .failure(error):
             return .error(AgentRefusalMapping.agentError(for: error))
         case let .success(summary):
@@ -186,6 +193,47 @@ public final class AgentBridgeHandler: AgentRequestHandling {
             emit(.request(staged))
             return await awaitResolution(of: summary.id, from: staged, waitSeconds: request.waitSeconds, emit: emit)
         }
+    }
+
+    /// Stages at once, unless requests waiting for the slot are ahead, which answers busy rather than jumping the line.
+    private func stageNow(
+        _ staging: AgentStagingRequest,
+        requester: AgentRequesterLabel
+    ) async -> Result<AgentRequestSummary, DeletionPlanningError>? {
+        let waiting = slotLine.count
+        if waiting > 0 { return .failure(.agentRequestOpen(.queued(ahead: waiting))) }
+        return await onHost { $0.stageAgentRequest(staging, requester: requester) }
+    }
+
+    /// Waits in arrival order while the app is busy and then stages, answering the last busy refusal at the deadline and nil on quit.
+    private func stageInTurn(
+        _ staging: AgentStagingRequest,
+        requester: AgentRequesterLabel,
+        seconds: Int
+    ) async -> Result<AgentRequestSummary, DeletionPlanningError>? {
+        let ticket = slotLine.join()
+        defer { slotLine.leave(ticket) }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timing.waitUnit * seconds)
+        var refusal = DeletionPlanningError.agentRequestOpen(.queued(ahead: 0))
+        while !isShuttingDown {
+            let ahead = slotLine.ahead(of: ticket)
+            if ahead == 0 {
+                let result = await onHost { $0.stageAgentRequest(staging, requester: requester) }
+                guard case let .failure(error) = result, AgentRefusalMapping.isRetryLater(error) else { return result }
+                refusal = error
+            } else {
+                refusal = .agentRequestOpen(.queued(ahead: ahead))
+            }
+            let remaining = clock.now.duration(to: deadline)
+            guard remaining > .zero else { return .failure(refusal) }
+            do {
+                try await clock.sleep(for: min(timing.pollInterval, remaining))
+            } catch {
+                return .failure(refusal)
+            }
+        }
+        return nil
     }
 
     private func requestStatus(id: String, wait: Int?, emit: AgentResponseEmitter) async -> AgentResponse {

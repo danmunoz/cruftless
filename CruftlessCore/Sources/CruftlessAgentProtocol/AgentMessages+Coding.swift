@@ -10,6 +10,7 @@ private struct RequestWire: Codable {
     var items: [String]?
     var all: Bool?
     var wait: Int?
+    var waitForSlot: Int?
     var requestID: String?
 }
 
@@ -53,7 +54,12 @@ extension AgentRequest: Codable {
         case "stage":
             guard let location = wire.location else { throw missing("location", wire.kind, decoder) }
             let target = try stageTarget(wire, decoder)
-            return .stage(AgentStageRequest(location: location, target: target, waitSeconds: wire.wait ?? 0))
+            return .stage(AgentStageRequest(
+                location: location,
+                target: target,
+                waitSeconds: wire.wait ?? 0,
+                waitForSlotSeconds: wire.waitForSlot ?? 0
+            ))
         case "requestStatus":
             guard let id = wire.requestID else { throw missing("requestID", wire.kind, decoder) }
             return .requestStatus(id: id, wait: wire.wait)
@@ -82,6 +88,7 @@ extension AgentRequest: Codable {
             wire.kind = "stage"
             wire.location = stage.location
             wire.wait = stage.waitSeconds
+            wire.waitForSlot = stage.waitForSlotSeconds > 0 ? stage.waitForSlotSeconds : nil
             switch stage.target {
             case let .items(items): wire.items = items
             case let .selector(selector): wire.selector = selector

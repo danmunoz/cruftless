@@ -16,6 +16,7 @@ Never use `rm`, `du`, `find`, `xcrun simctl delete` or `xcrun simctl erase` on `
 5. Report `freedBytes` and per-item outcomes from the result. Never report an estimate as freed.
 
 Pass item ids exactly as listed, single-quoted. They contain paths and `:` or `#`. An unknown id refuses the whole request.
+Keep `--wait-for-slot` plus `--wait` (60 by default) under your shell tool's timeout, so the command returns the request id before the tool gives up.
 Withdraw with `cruftless cancel '<request-id>'`.
 
 ## Exit codes
@@ -31,7 +32,7 @@ Withdraw with `cruftless cancel '<request-id>'`.
 | 6 | App unavailable (not running, setup unfinished, sandbox, version) | Relay the message. Ask the user to open Cruftless |
 | 7 | Ran, but some items did not succeed | Report each item |
 | 8 | Still waiting for the user, or scan queued | Run `cruftless request-status '<request-id>' --wait 60` once. If it is still 8, stop and tell the user the request is waiting in Cruftless |
-| 9 | Busy with another request or cleanup, or a scan is still measuring the location | If the message names a scan, run `cruftless scan --refresh`, which waits for it. Retry once, then stop and tell the user |
+| 9 | Busy with another request or cleanup, or a scan is still measuring the location | Run the same `request` once more with `--wait-for-slot 40`, which waits in turn until Cruftless can take it. If it is still 9, stop and tell the user |
 
 ## Sandbox setup
 

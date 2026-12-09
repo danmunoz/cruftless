@@ -70,6 +70,17 @@ struct ArgumentParserTests {
         #expect(try parse("request", "l", "--all", "--wait", "0").command == .request(location: "l", target: .all, wait: 0))
     }
 
+    @Test("Request takes --wait-for-slot, defaulting to 0, and waits for both in the response timeout")
+    func requestWaitForSlot() throws {
+        let parsed = try parse("request", "l", "--all", "--wait-for-slot", "45", "--wait", "30").command
+        #expect(parsed == .request(location: "l", target: .all, wait: 30, waitForSlot: 45))
+        #expect(parsed?.responseTimeout == 45 + 30 + 15)
+        #expect(try parse("request", "l", "--all").command == .request(location: "l", target: .all, wait: 60, waitForSlot: 0))
+        #expect(throws: AgentUsageError.self) { try parse("request", "l", "--all", "--wait-for-slot", "-1") }
+        #expect(throws: AgentUsageError.self) { try parse("request-status", "r", "--wait-for-slot", "5") }
+        #expect(AgentArgumentParser.usage.contains("--wait-for-slot"))
+    }
+
     @Test("Wait accepts the cap")
     func waitAcceptsTheCap() throws {
         #expect(try parse("request-status", "r", "--wait", "3600").command == .requestStatus(id: "r", wait: 3600))

@@ -102,9 +102,10 @@ enum BridgeHarness {
     static func stage(
         _ target: AgentStageTarget,
         location: String = BridgeSnapshot.derivedData.id,
-        wait: Int = 0
+        wait: Int = 0,
+        waitForSlot: Int = 0
     ) -> AgentRequest {
-        .stage(AgentStageRequest(location: location, target: target, waitSeconds: wait))
+        .stage(AgentStageRequest(location: location, target: target, waitSeconds: wait, waitForSlotSeconds: waitForSlot))
     }
 }
 

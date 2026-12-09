@@ -169,6 +169,28 @@ struct ClientTests {
         #expect(await run(["status"], server: server).code == 0)
     }
 
+    @Test("--wait-for-slot reaches an app that speaks 1.2")
+    func waitForSlotReachesACurrentApp() async throws {
+        let server = try serve { _ in [.request(AgentRequestSnapshot(requestID: "r1", state: .staged))] }
+        defer { server.stop() }
+        let result = await run(["request", "l", "--all", "--wait", "0", "--wait-for-slot", "30"], server: server)
+        #expect(result.code == 8)
+        let expected = AgentStageRequest(location: "l", target: .all, waitSeconds: 0, waitForSlotSeconds: 30)
+        #expect(server.requests.first?.request == .stage(expected))
+    }
+
+    @Test("An app older than 1.2 gets no --wait-for-slot request: exit 1, restart Cruftless")
+    func waitForSlotNeedsACurrentApp() async throws {
+        let older = AgentWelcome(protocolVersion: AgentProtocolVersion(major: 1, minor: 1))
+        let server = try serve(welcome: older) { _ in [.request(AgentRequestSnapshot(requestID: "r1", state: .staged))] }
+        defer { server.stop() }
+        let result = await run(["request", "l", "--all", "--wait-for-slot", "30"], server: server)
+        #expect(result.code == 1)
+        #expect(result.err.contains("Restart Cruftless"))
+        #expect(server.requests.isEmpty)
+        #expect(await run(["request", "l", "--all", "--wait", "0"], server: server).code == 8)
+    }
+
     @Test("Oversize response is a protocol error")
     func oversizeResponseIsAProtocolError() async throws {
         let server = try FakeAgentServer { _ in [.bytes(Data(repeating: 0x61, count: AgentLineCodec.maxLineBytes + 10) + Data([0x0A]))] }
