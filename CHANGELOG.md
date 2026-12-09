@@ -2,12 +2,6 @@
 
 ## [1.7.0]
 
-### Changes
-
-- agent CLI and skill that request cleanups through Review (#31) (4d6df97)
-
-## [Unreleased]
-
 ### Added
 
 - `cruftless`, a command-line client for coding agents, embedded in the app at
@@ -21,6 +15,11 @@
   skill for Claude Code and Codex, only when you click Install. Each is a link
   into the app, so it updates with Cruftless; Reinstall and Remove are there
   too. Uninstalling Cruftless removes the links it made.
+
+### Fixed
+
+- Select Items closes when a platform change removes the location it was
+  selecting from, instead of staying open on a screen that no longer exists.
 
 ## [1.6.1]
 
